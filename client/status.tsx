@@ -23,6 +23,7 @@ import { QuickAction, SessionControls } from "./composer";
 import { openManager, openPluginSettings, openRun } from "./host";
 import { poll, useRpcMutation, useRpcQuery } from "./queries";
 import { ApprovalButtons, useNow } from "./runs";
+import { TodoTree } from "./todo-tree";
 import {
   Badge,
   BrandMark,
@@ -104,7 +105,7 @@ function AgentStatus({ agentId, workspaceId, close }: PluginComposerPillPopoverP
   const data = status.data;
   const sessionId = data?.agent.sessionId;
   const approvals = (data?.runs ?? []).filter((run) => isActive(run.status) && !run.stale && run.approval);
-  const empty = data && !data.tasks.length && !data.runs.length && !data.goals.length && !data.timers.length;
+  const empty = data && !data.todos && !data.tasks.length && !data.runs.length && !data.goals.length && !data.timers.length;
   const now = useNow(Boolean(data && !empty));
   const open = (tab: "overview" | "runs") => {
     close();
@@ -142,6 +143,7 @@ function AgentStatus({ agentId, workspaceId, close }: PluginComposerPillPopoverP
           <QuickAction icon="Activity" label="Runs" onPress={() => open("runs")} />
           <QuickAction icon="Settings" label="Settings" onPress={() => { close(); openPluginSettings(); }} />
         </Row>
+        {data?.todos ? <TodoTree key={data.todos.epoch} agentId={agentId} board={data.todos} /> : null}
         {data && data.tasks.length > 0 && sessionId ? <Tasks tasks={data.tasks} sessionId={sessionId} now={now} /> : null}
         {data && data.runs.length > 0 ? <Runs runs={data.runs} now={now} close={close} /> : null}
         {data && data.goals.length > 0 ? <Goals goals={data.goals} now={now} /> : null}

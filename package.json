@@ -34,6 +34,8 @@
     "assets/screenshots/workflows.png",
     "assets/screenshots/deferred.png",
     "assets/screenshots/composer.png",
+    "assets/screenshots/todo-tree.png",
+    "assets/screenshots/mobile-todo-tree.png",
     "assets/screenshots/mobile.png",
     "index.client.tsx",
     "index.server.ts",

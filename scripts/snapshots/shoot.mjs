@@ -63,6 +63,11 @@ async function bundle() {
 
 const q = (params) => new URLSearchParams(params).toString();
 
+async function openTodo(page) {
+  await page.getByRole("button", { name: "Open Todo Tree" }).click();
+  await page.getByRole("button", { name: /Check retry timing/ }).click();
+}
+
 /** Each screenshot: its query, viewport, and the clicks that set it up. */
 const shots = [
   { name: "overview", query: { tab: "overview", cwd: WORKTREE }, height: 980, async act(page) { await page.getByRole("button", { name: "Check" }).last().click(); } },
@@ -109,6 +114,8 @@ const shots = [
     },
   },
   { name: "composer", query: { view: "composer", w: "720" }, width: 720, height: 640, element: { selector: "#popover", name: "popover" } },
+  { name: "todo-tree", query: { view: "composer" }, act: openTodo },
+  { name: "mobile-todo-tree", query: { view: "composer", compact: "1", theme: "light" }, compact: true, act: openTodo },
   { name: "mobile-runs", query: { tab: "runs", cwd: WORKTREE, compact: "1" }, compact: true },
   { name: "mobile-composer", query: { view: "composer", compact: "1" }, compact: true },
   {
