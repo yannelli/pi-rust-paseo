@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org); the release workflow writes new entries from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [0.6.0] - 2026-12-23
+
+### Features
+
+- feat(composer): add model-aware fast mode, live extension commands, and mobile Pi Rust controls (405369d)
+
+Changes since v0.5.0.
+
 ## [0.5.0] - 2026-11-23
 
 ### Features
