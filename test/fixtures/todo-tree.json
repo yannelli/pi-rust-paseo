@@ -1,0 +1,24 @@
+{
+  "epoch": "demo:board/1",
+  "revision": 14,
+  "nextId": 8,
+  "tasks": [
+    { "id": 1, "subject": "Rate limit the public API", "status": "in_progress", "owner": "lead" },
+    { "id": 2, "subject": "Document the new limits", "status": "pending" },
+    { "id": 3, "parentId": 1, "subject": "Add middleware", "status": "completed", "owner": "build" },
+    { "id": 4, "parentId": 1, "subject": "Verify the limits", "status": "in_progress" },
+    { "id": 5, "parentId": 4, "subject": "Test per-key quotas", "status": "completed" },
+    {
+      "id": 6,
+      "parentId": 4,
+      "subject": "Check retry timing",
+      "status": "in_progress",
+      "owner": "test",
+      "comments": [
+        { "id": 1, "author": "user", "text": "Cover the 429 response on mobile too.", "at": 1798027200000 },
+        { "id": 2, "author": "test", "text": "The mobile suite is running.", "at": 1798027260000 }
+      ]
+    },
+    { "id": 7, "parentId": 6, "subject": "Check the old endpoint", "status": "deleted" }
+  ]
+}

@@ -1,7 +1,7 @@
 // What runs around each agent, from the files of pi's extensions: background tasks
 // (ext/background-tasks/sessions/<session>/<task>/task.json), timers
-// (ext/timers/sessions/<session>.json), goals (ext/goal/projects/<cwd slug>/*.json), and
-// workflow runs. A Paseo pi agent's persistence session id is its pi session id.
+// (ext/timers/sessions/<session>.json), goals (ext/goal/projects/<cwd slug>/*.json),
+// Todo Tree boards and workflow runs. A Paseo pi agent's persistence session id is its pi session id.
 import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -20,10 +20,12 @@ import {
   type taskLogRpc,
   type taskStopRpc,
   type Timer,
+  type todoEditRpc,
 } from "../shared/status";
 import { exists, listDir, readJson, readTail, readText, writeAtomic, prettyJson } from "./fsutil";
 import { agentDir } from "./pi";
 import { allRuns } from "./runs";
+import { applyTodoEdit, readTodos, todoBinary } from "./todo-tree";
 
 interface AgentInfo {
   id: string;
@@ -77,6 +79,13 @@ async function findAgent(paseo: PaseoApi, agentId: string): Promise<AgentInfo> {
   const snapshot = handle.current() as unknown as RawAgent | null;
   if (!snapshot) throw new Error(`No agent ${agentId}.`);
   return toAgent(snapshot);
+}
+
+export async function editTodo(input: RpcInput<typeof todoEditRpc>, paseo: PaseoApi): Promise<RpcOutput<typeof todoEditRpc>> {
+  const { sessionId } = await findAgent(paseo, input.agentId);
+  const result = await applyTodoEdit(sessionId, input);
+  summaryCache.delete(paseo);
+  return result;
 }
 
 // Background tasks ----------------------------------------------------------------------------
@@ -355,8 +364,11 @@ async function readSummary(paseo: PaseoApi): Promise<{ agents: AgentStatusSummar
   const goalCache = new Map<string, Goal[]>();
   for (const agent of agents) {
     if (!agent.workspaceId) continue;
-    const tasks = agent.sessionId ? await readTasks(agent.sessionId, starts) : [];
-    const timers = agent.sessionId ? await readTimers(agent.sessionId) : [];
+    const [tasks, timers, todos] = await Promise.all([
+      agent.sessionId ? readTasks(agent.sessionId, starts) : [],
+      agent.sessionId ? readTimers(agent.sessionId) : [],
+      readTodos(agent.sessionId),
+    ]);
     let goals: Goal[] = [];
     if (agent.isPi) {
       goals = goalCache.get(agent.cwd) ?? (await readGoals(agent.cwd));
@@ -373,6 +385,7 @@ async function readSummary(paseo: PaseoApi): Promise<{ agents: AgentStatusSummar
         failed: tasks.filter((t) => isBad(t.status) && now - (t.endedAt ?? t.startedAt ?? 0) < RECENT_FAILURE_MS).length,
         total: tasks.length,
       },
+      todos: todos?.progress ?? null,
       timers: timers.length,
       goal: goal ? { status: goal.status, done: goal.tasksDone, total: goal.taskCount } : null,
       runs: { active: mine.length, approvals: mine.filter((run) => run.approval).length },
@@ -384,11 +397,15 @@ async function readSummary(paseo: PaseoApi): Promise<{ agents: AgentStatusSummar
 export async function agentStatus({ agentId }: RpcInput<typeof agentStatusRpc>, paseo: PaseoApi | null): Promise<RpcOutput<typeof agentStatusRpc>> {
   if (!paseo) throw new Error("The plugin has no daemon session yet.");
   const agent = await findAgent(paseo, agentId);
-  const mine = runsFor(agent, await allRuns());
+  const [runs, board] = await Promise.all([allRuns(), readTodos(agent.sessionId)]);
+  const editable = board !== null && Boolean(await todoBinary());
+  const todos = board && (editable || board.progress.total > 0) ? { ...board, editable } : null;
+  const mine = runsFor(agent, runs);
   const active = mine.filter((run) => isActive(run.status) && !run.stale);
   const recent = mine.filter((run) => !active.includes(run)).slice(0, 5);
   return {
     agent: { id: agent.id, provider: agent.provider, cwd: agent.cwd, sessionId: agent.sessionId, isPi: agent.isPi },
+    todos,
     tasks: agent.sessionId ? await readTasks(agent.sessionId) : [],
     timers: agent.sessionId ? await readTimers(agent.sessionId) : [],
     goals: agent.isPi && (await exists(agent.cwd)) ? await readGoals(agent.cwd) : [],

@@ -68,7 +68,7 @@ import {
 } from "./manage";
 import { agentDir, piBinary, piVersion } from "./pi";
 import { activeCounts, controlRun, getRun, listRuns, runFiles, runOutput, startRunRpc, steerRun, workflowsExtension } from "./runs";
-import { agentStatus, statusSummary, stopTask, taskLog } from "./status";
+import { agentStatus, editTodo, statusSummary, stopTask, taskLog } from "./status";
 import { answerExtensionCommand, deferredConfig, deferredOptions, deferredSet, extensionCommands, readExtensionConfig, runExtensionCommand, startExtensionCommand, stopExtensionCommand, writeExtensionConfig } from "./extensions";
 import { deferredConfigRpc, deferredOptionsRpc, deferredSetRpc } from "../shared/deferred";
 import { dirInfo } from "./where";
@@ -89,7 +89,7 @@ import {
   skillsRpc,
 } from "../shared/resources";
 import { context, createPrompt, createSkill, deleteFile, deleteSkill, prompts, readResource, skills, toggleResource, writeFile } from "./resources";
-import { agentStatusRpc, statusSummaryRpc, taskLogRpc, taskStopRpc } from "../shared/status";
+import { agentStatusRpc, statusSummaryRpc, taskLogRpc, taskStopRpc, todoEditRpc } from "../shared/status";
 import { catalog, deleteWorkflow, draftWorkflow, getWorkflow, listWorkflows, saveWorkflowRpc } from "./workflows";
 import {
   mcpAddRpc,
@@ -172,6 +172,7 @@ export function registerHandlers(server: PluginServerContext, remember: (paseo: 
   handle(dirInfoRpc, dirInfo);
   handle(statusSummaryRpc, (_input, paseo) => statusSummary(paseo));
   handle(agentStatusRpc, (input, paseo) => agentStatus(input, paseo));
+  handle(todoEditRpc, editTodo);
   handle(taskLogRpc, taskLog);
   handle(taskStopRpc, stopTask);
   handle(usageRpc, usage);

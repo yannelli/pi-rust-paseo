@@ -462,6 +462,12 @@ process.stdin.on("end", () => process.exit(0));
 `);
   fs.chmodSync(fakePi, 0o755);
 
+  write(path.join(agentDir, "ext", "todo-tree", "sessions", SESSION, "board.json"), fs.readFileSync(new URL("../../test/fixtures/todo-tree.json", import.meta.url), "utf8"));
+  write(path.join(agentDir, "marketplace", "packages", "todo-tree", "package.json"), {
+    piMarketplace: { name: "todo-tree" },
+    pi: { native: [{ command: fakePi, args: ["todo-tree"] }] },
+  });
+
   return {
     root,
     agentDir,
@@ -598,6 +604,7 @@ function mcpLogin(name) {
 /** Canned answers for the RPCs that would otherwise run pi on the rendering machine. */
 export function fixtures(now = Date.now()) {
   return {
+    "status.todo.edit": () => ({ message: "Saved." }),
     "pi.overview": () => ({
       pi: { path: `${HOME}/.local/bin/pi`, version: "0.12.10", error: null },
       agentDir: `${HOME}/.pi/agent`,

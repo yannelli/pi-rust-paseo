@@ -20,7 +20,7 @@ npm run check
 | `npm run typecheck` | Type checks all TypeScript |
 | `npm test` | Compiles `shared/`, `server/`, and `test/` and runs them with `node --test`, plus the release script tests |
 
-The tests use a fake `pi` that answers RPC requests, a fake workflow runner, real short-lived processes for background tasks, and temporary agent directories. They do not call a model provider and do not touch your `~/.pi`.
+The tests use a fake `pi` that answers RPC requests, a fake workflow runner, a fake Todo Tree binary, real short-lived processes for background tasks, and temporary agent directories. They do not call a model provider and do not touch your `~/.pi`.
 
 ## Try your change in Paseo
 
@@ -100,14 +100,14 @@ Do not open a public issue. See [SECURITY.md](SECURITY.md).
 
 ## Screenshots
 
-The README images come from `scripts/snapshots`. It renders the plugin's real components with react-native-web against made-up data: a developer called Ada with an `acme-api` repository, two worktrees, demo runs, background tasks, a goal, a timer, skills, context files, and Claude plugins. It uses a home directory and a fake `pi` under a temporary folder, so nothing from your machine appears in them.
+The README images come from `scripts/snapshots`. It renders the plugin's real components with react-native-web against made-up data: a developer called Ada with an `acme-api` repository, two worktrees, demo runs, a Todo Tree board, background tasks, a goal, a timer, skills, context files, and Claude plugins. It uses a home directory and a fake `pi` under a temporary folder, so nothing from your machine appears in them.
 
 ```sh
 npm --prefix scripts/snapshots ci
 npm run snapshots
 ```
 
-It writes `assets/screenshots/*.png` and `assets/hero.png`; `SHOTS=skills,plugins npm run snapshots` renders only those. A render fails on a console error, an unknown icon, or a failed request. It needs Chromium: set `CHROME_PATH`, run `npx playwright install chromium`, or have Google Chrome installed.
+It writes `assets/screenshots/*.png` and `assets/hero.png`; `SHOTS=todo-tree,mobile-todo-tree npm run snapshots` renders only those. A render fails on a console error, an unknown icon, or a failed request. It needs Chromium: set `CHROME_PATH`, run `npx playwright install chromium`, or have Google Chrome installed.
 
 ## Releases
 

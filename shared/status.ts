@@ -1,4 +1,4 @@
-// Live status of the pi work around an agent: background tasks, timers, goals, and workflow runs.
+// Live status of the pi work around an agent: todos, background tasks, timers, goals, and workflow runs.
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 import { RunSummarySchema } from "./runs";
@@ -54,6 +54,39 @@ export const GoalSchema = z.object({
 });
 export type Goal = z.infer<typeof GoalSchema>;
 
+export const TODO_LEVELS = 4;
+const TodoId = z.number().int().positive();
+const TodoStatus = z.enum(["pending", "in_progress", "completed"]);
+const TodoProgress = z.object({ done: z.number(), total: z.number() });
+export const TodoTaskSchema = z.object({
+  id: TodoId,
+  parentId: TodoId.optional(),
+  subject: z.string().min(1),
+  status: TodoStatus,
+  owner: z.string().optional(),
+  comments: z.array(z.object({ id: TodoId, author: z.string(), text: z.string(), at: z.number().int().nonnegative() })).optional(),
+});
+const TodoBoardSchema = z.object({
+  epoch: z.string(),
+  progress: TodoProgress,
+  tasks: z.array(TodoTaskSchema.extend({ depth: z.number(), progress: TodoProgress.optional() })),
+});
+export type TodoBoard = z.infer<typeof TodoBoardSchema>;
+
+export const todoEditRpc = defineRpc({
+  name: "status.todo.edit",
+  input: z.strictObject({
+    agentId: z.string().min(1),
+    epoch: z.string().min(1),
+    change: z.discriminatedUnion("action", [
+      z.strictObject({ action: z.literal("create"), subject: z.string().trim().min(1), parentId: TodoId.optional() }),
+      z.strictObject({ action: z.literal("update"), id: TodoId, status: TodoStatus }),
+      z.strictObject({ action: z.literal("comment"), id: TodoId, text: z.string().trim().min(1) }),
+    ]),
+  }),
+  output: z.object({ message: z.string() }),
+});
+
 /** The counts a composer pill shows for one agent. */
 export const AgentStatusSummarySchema = z.object({
   agentId: z.string(),
@@ -61,6 +94,7 @@ export const AgentStatusSummarySchema = z.object({
   /** pi or pi-rust: the agent has a pi session with background tasks and timers. */
   isPi: z.boolean(),
   tasks: z.object({ running: z.number(), failed: z.number(), total: z.number() }),
+  todos: TodoProgress.nullable(),
   timers: z.number(),
   goal: z.object({ status: z.string(), done: z.number(), total: z.number() }).nullable(),
   runs: z.object({ active: z.number(), approvals: z.number() }),
@@ -78,6 +112,7 @@ export const agentStatusRpc = defineRpc({
   input: z.object({ agentId: z.string().min(1) }),
   output: z.object({
     agent: z.object({ id: z.string(), provider: z.string(), cwd: z.string(), sessionId: z.string().nullable(), isPi: z.boolean() }),
+    todos: TodoBoardSchema.extend({ editable: z.boolean() }).nullable(),
     tasks: z.array(BgTaskSchema),
     timers: z.array(TimerSchema),
     goals: z.array(GoalSchema),
@@ -112,6 +147,7 @@ export function bgLabel(status: BgStatus): string {
 export function pillLabel(summary: AgentStatusSummary): string {
   const parts: string[] = [];
   if (summary.runs.approvals > 0) parts.push(summary.runs.approvals === 1 ? "Approve" : `Approve ${summary.runs.approvals}`);
+  if (summary.todos?.total) parts.push(`todos ${summary.todos.done}/${summary.todos.total}`);
   if (summary.tasks.running > 0) parts.push(`${summary.tasks.running} bg`);
   if (summary.runs.active > 0) parts.push(`${summary.runs.active} run${summary.runs.active === 1 ? "" : "s"}`);
   if (summary.goal && summary.goal.status !== "complete") parts.push(summary.goal.total ? `goal ${summary.goal.done}/${summary.goal.total}` : "goal");
