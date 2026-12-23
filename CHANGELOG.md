@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org); the release workflow writes new entries from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [0.7.0] - 2026-12-23
+
+### Features
+
+- feat(status): manage Todo Tree from the Pi Rust composer pill (#3) (f3b4e30)
+
+Changes since v0.6.0.
+
 ## [0.6.0] - 2026-12-23
 
 ### Features
