@@ -15,7 +15,7 @@ A [Paseo](https://paseo.sh) plugin for [Pi Rust](https://github.com/yannelli/pi-
 - Create, edit, copy, and delete workflows in a form or as JSON, with the same validation as pi. A model can draft one from a description.
 - Start a run in the current workspace, another workspace, or a new worktree. Watch it live: the step timeline, the agent's output as it writes, reports, and memory.
 - Approve or skip a task that waits, end a wait, message the working agent, stop, resume, and delete runs.
-- See each agent's background tasks, runs, goal, and timers in a pill in its composer.
+- Set the fast mode default when creating an agent. Open the Pi Rust pill in chat for session controls, plugin settings, and live activity.
 - Give Paseo agents tools to run workflows and manage extensions.
 
 ![Overview with tiles for pi, extensions, workflows, and runs, the default model, maintenance actions, health, and subscription limits](assets/screenshots/overview.png)
@@ -30,7 +30,7 @@ The images show sample data. [CONTRIBUTING.md](CONTRIBUTING.md#screenshots) expl
 
 ## What you need
 
-- Paseo 0.15.0 or newer, with **Enable plugins** turned on in **Settings → Plugins**.
+- Paseo 0.21.6 or newer, with **Enable plugins** turned on in **Settings → Plugins**.
 - [Pi Rust](https://github.com/yannelli/pi-rust) on the machine that runs the Paseo daemon.
 - For workflows, the `workflows` extension: `pi install marketplace:workflows`, or install it from the plugin's Extensions tab. The status pill also reads the `background-tasks`, `goal`, and `timers` extensions when they are installed.
 
@@ -146,11 +146,23 @@ In a worktree, the tab also lists the workflows saved in the main checkout and r
 
 ![Runs grouped into Needs you, Active, and Finished, each with its workspace, progress, and cost](assets/screenshots/runs.png)
 
-### Status in the chat
+### Pi Rust controls
+
+When you create a workspace or draft an agent, select **Pi** or **Pi Rust**. On desktop, click **Pi Rust** beside the model for settings. On a phone, tap the model to open **Agent settings**. **Fast by default** (the lightning bolt) appears only when Pi confirms the selected model supports it. The toggle saves `fastMode` in the daemon's global Pi settings immediately, even if you discard the draft. It applies to new sessions on supported models and can cost more. Paseo's provider picker still uses the configured harness name.
+
+In chat, open the **Pi Rust** pill. **Fast mode** appears only if the current model supports it and the session offers `/fast`. It sends `/fast on` or `/fast off` to that session and Pi saves the choice for new sessions too. **Context**, **Usage**, and **Reload** run the corresponding Pi commands. The pill offers only commands the agent advertises and queues them behind a running turn. Tap the short session ID to copy the full ID. **Settings** opens the plugin settings, and **Overview** and **Runs** open the manager for this workspace.
+
+Open **Pi Rust → Extensions** to work with the current session:
+
+- **Status** shows which extensions loaded and any load errors. **List** shows the configured extensions. **Manage** opens the [Extensions tab](#extensions) for this workspace.
+- Search **Session commands** by command, description, or extension name. Commands that match installed extensions appear first. The list also includes other commands and prompt templates the agent offers.
+- Select a command, enter any arguments, then choose **Run in chat**. For example, run `/goal-status` with `verbose`. The command runs in this chat and can ask questions or start a model turn. After you change extensions, choose **Reload** in the pill.
+
+[Preview extension commands on a phone](assets/screenshots/mobile-commands.png)
 
 Each pi agent's composer has a **Pi Rust** pill next to Tasks and Subagents; other agents get it while a workflow run they started, or one in their folder that no other Paseo agent started, is active. The label sums up the agent's work, such as `Approve · 1 bg · 2 runs`. The popover shows approvals, the background tasks of the agent's pi session with the end of their output, workflow runs, the workspace's goal, and timers, and refreshes every second or two. A run that a Paseo agent started shows only on that agent.
 
-![The composer of a pi agent with the Pi Rust pill open: an approval, and a running E2E suite with the end of its output. The popover scrolls to the failed lint, the finished type check, runs, the goal, and a timer](assets/screenshots/composer.png)
+![Pi Rust controls in chat with a pending workflow approval, fast mode, and session shortcuts](assets/screenshots/composer.png)
 
 ### Composer and agents
 
@@ -160,10 +172,11 @@ Each pi agent's composer has a **Pi Rust** pill next to Tasks and Subagents; oth
 
 ## Settings
 
-**Settings → Plugins → Pi Rust**:
+**Settings → Plugins → Pi Rust** or **Pi Rust: Settings** in the Command Center:
 
 | Setting | Default | What it does |
 | --- | --- | --- |
+| Fast mode by default | Off unless already set in Pi | Appears when Pi's default model supports fast mode. Sets `fastMode` in Pi's global `settings.json` for new sessions. |
 | pi binary | `$PI_BIN`, then `PATH` | The pi executable. |
 | Agent directory | `$PI_CODING_AGENT_DIR`, then `~/.pi/agent` | pi's settings, extensions, and workflow files. |
 | Workflow runner | The installed `workflows` extension | The `pi-rust-ext` binary that runs workflows. |

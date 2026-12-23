@@ -136,7 +136,7 @@ export function ExtensionDetail({
 }
 
 function Commands({ ext, cwd }: { ext: ExtensionInfo; cwd: string }) {
-  const list = useRpcQuery(extensionCommandsRpc, { cwd: cwd || undefined }, { staleTime: 60_000, enabled: ext.enabled });
+  const list = useRpcQuery(extensionCommandsRpc, { cwd: cwd || undefined, refresh: true }, { staleTime: 60_000, enabled: ext.enabled });
   const commands = (list.data?.commands ?? []).filter((command) => command.extension === ext.reference);
   const [open, setOpen] = useState<string | null>(null);
   if (!ext.enabled) return null;

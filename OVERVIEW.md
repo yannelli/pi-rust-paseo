@@ -17,9 +17,17 @@ Manage [Pi Rust](https://github.com/yannelli/pi-rust) from Paseo: pi itself, its
 
 The screen works in a Paseo workspace you pick from a list grouped by project and branch, and remembers it. Runs and sessions show the workspace they belong to, with a link to open it. A run can start in the current workspace, in another one, or in a new worktree of the project that Paseo creates for it. In a worktree, the Workflows tab also lists the workflows saved in the main checkout and can run them there. The plugin says when a directory is a worktree, whose `.pi` files go away with it unless committed, and when pi does not trust a directory and so ignores its `.pi` folder.
 
+## Composer controls
+
+Select Pi or Pi Rust when creating a workspace or drafting an agent to open Pi Rust settings. On a phone, tap the model to open Agent settings. **Fast by default** appears only for supported models.
+
+Open the Pi Rust pill in chat to copy the session ID, open Settings, Overview, or Runs, and run the commands your Pi session offers: **Fast mode**, **Context**, **Usage**, and **Reload**. Fast mode appears only for supported models, changes the current session, and saves the default for new sessions. Commands wait for an active turn to finish.
+
+In **Pi Rust → Extensions**, check which extensions loaded, open the manager for this workspace, or search the active session's commands. Choose a command, add arguments, and tap **Run in chat** to use it in the same session.
+
 ## Status in the chat
 
-Each pi agent's composer gets a **Pi Rust** pill beside Tasks and Subagents, and so does any other agent while a workflow run it started, or one in its folder that no other Paseo agent started, is active. Its label sums up what is going on, such as `Approve · 2 bg · 1 run` or `goal 3/7 · 1 timer`, and its icon shows a hand when a run waits for your approval, an alert when a background task failed in the last 30 minutes, and a pulsing dot while something runs. Tapping it opens the full status, refreshed every second or two:
+Each pi agent's composer gets a **Pi Rust** pill beside Tasks and Subagents, and so does any other agent while a workflow run it started, or one in its folder that no other Paseo agent started, is active. Its label sums up what is going on, such as `Approve · 2 bg · 1 run` or `goal 3/7 · 1 timer`, and its icon shows a hand when a run waits for your approval, an alert when a background task failed in the last 30 minutes, and an activity icon while something runs. Tapping it opens the full status, refreshed every second or two:
 
 - **Background tasks** of the agent's pi session (from the `background-tasks` extension): running, completed, failed with the exit code, timed out, stopped, or lost when the process is gone. Each shows its command and the end of its output, which follows new lines while the task runs, and a running task can be stopped.
 - **Workflow runs** started by the agent, and runs in its folder that no other Paseo agent started, with Approve, Skip task, and Stop run for a task that waits.
@@ -32,10 +40,11 @@ Paseo agents get two tools, `pi_workflows` and `pi_extensions`, so an agent can 
 
 ## Setup
 
-Install Pi Rust on the daemon machine, and install the `workflows` extension (`marketplace:workflows`) for workflows; the Extensions tab can install it. The plugin finds pi through its settings, `$PI_BIN`, or `PATH`, and reads `~/.pi/agent` unless `PI_CODING_AGENT_DIR` or the plugin settings name another directory. It needs Paseo 0.15.0 or later. It has been tested on Linux.
+Install Pi Rust on the daemon machine, and install the `workflows` extension (`marketplace:workflows`) for workflows; the Extensions tab can install it. The plugin finds pi through its settings, `$PI_BIN`, or `PATH`, and reads `~/.pi/agent` unless `PI_CODING_AGENT_DIR` or the plugin settings name another directory. It needs Paseo 0.21.6 or later. It has been tested on Linux.
 
 ## Settings
 
+- **Fast mode by default.** Appears in Settings when the default model supports it. Changes `fastMode` in Pi's global `settings.json` immediately, including from a draft. Supported models can cost more in fast mode.
 - **pi binary, agent directory, workflow runner.** Paths, when the defaults do not find them.
 - **Run in the background by default.** Background runs keep going when the plugin stops. Foreground runs belong to the plugin and stop as interrupted when it stops or reloads; they can resume.
 - **Report run ends to the agent that started the run.** Sends the step reports to that agent as a message.

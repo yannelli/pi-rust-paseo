@@ -8,6 +8,8 @@ import {
   defaultsWriteRpc,
   doctorRpc,
   extensionsListRpc,
+  fastModeReadRpc,
+  fastModeSupportRpc,
   modelsRpc,
   overviewRpc,
   settingsReadRpc,
@@ -153,7 +155,7 @@ function Defaults({ defaults }: { defaults: Overview["defaults"] }) {
   const target: AuthTarget | null = defaults.model || defaults.provider ? { provider: defaults.provider, model: defaults.model } : null;
   const check = useRpcQuery(authCheckRpc, { targets: target ? [target] : [] }, { enabled: target !== null, staleTime: 60_000 });
   const save = useRpcMutation(defaultsWriteRpc, {
-    invalidates: ["pi.overview", "pi.auth.check"],
+    invalidates: ["pi.overview", "pi.auth.check", fastModeSupportRpc.name],
     success: "Saved the default model to settings.json",
     onSuccess: () => setEditing(false),
   });
@@ -812,7 +814,7 @@ function SettingsFile({ cwd }: { cwd: string }) {
   useEffect(() => {
     if (read.data) setText(read.data.text);
   }, [read.data]);
-  const write = useRpcMutation(settingsWriteRpc, { invalidates: ["pi.settings.read", "pi.overview", "pi.models"], success: "Saved settings.json" });
+  const write = useRpcMutation(settingsWriteRpc, { invalidates: ["pi.settings.read", fastModeReadRpc.name, fastModeSupportRpc.name, "pi.overview", "pi.models"], success: "Saved settings.json" });
   const validate = (value: string) => {
     try {
       const parsed = JSON.parse(value) as unknown;

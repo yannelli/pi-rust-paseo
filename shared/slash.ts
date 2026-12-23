@@ -1,5 +1,39 @@
-// Parsing for the `/workflow` and `/pi-ext` composer commands.
+// Pi session commands and the plugin's `/workflow` and `/pi-ext` commands.
+import type { ExtensionCommand as InstalledCommand } from "./contracts";
 import { DECISIONS, type Decision } from "./runs";
+
+export interface SessionCommand {
+  name: string;
+  description: string;
+  argumentHint: string;
+  kind?: "skill" | "command";
+}
+
+// Paseo injects two integration commands into Pi. Neither is a user action.
+export function sessionCommands(commands: SessionCommand[]): SessionCommand[] {
+  return commands.filter(({ kind, name }) =>
+    kind !== "skill" && !name.startsWith("skill:") && name !== "paseo_capture_entries" && name !== "paseo_tree" && /^[^/\s]\S*$/.test(name),
+  );
+}
+
+/** `native:@scope/pkg/name` → `name`; `builtin:mcp` → `mcp`; a path → its file stem. */
+export function extensionName(reference: string): string {
+  const withoutKind = reference.replace(/^(native|builtin|npm|git):/, "");
+  const last = withoutKind.split(/[\\/]/).filter(Boolean).pop() ?? withoutKind;
+  return last.replace(/\.(ts|js|mjs|cjs)$/, "");
+}
+
+// Paseo includes prompt templates and built-ins alongside extension commands. Use the
+// workspace catalog for labels and ordering only. The live agent decides what can run.
+export function matchCommands(commands: SessionCommand[], installed: InstalledCommand[], filter: string) {
+  const sources = new Map(installed.map(({ name, extension }) => [name, extensionName(extension)]));
+  const query = filter.trim().toLowerCase().replace(/^\//, "");
+  return commands
+    .filter(({ name }) => name !== "fast")
+    .map((command) => ({ ...command, extension: sources.get(command.name) ?? "" }))
+    .filter(({ name, description, extension }) => `${name} ${description} ${extension}`.toLowerCase().includes(query))
+    .sort((a, b) => Number(!!b.extension) - Number(!!a.extension));
+}
 
 /** Splits on whitespace; single or double quotes group words, and a backslash escapes the next character. */
 export function tokenize(text: string): string[] {

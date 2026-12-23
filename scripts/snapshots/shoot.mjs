@@ -111,6 +111,17 @@ const shots = [
   { name: "composer", query: { view: "composer", w: "720" }, width: 720, height: 640, element: { selector: "#popover", name: "popover" } },
   { name: "mobile-runs", query: { tab: "runs", cwd: WORKTREE, compact: "1" }, compact: true },
   { name: "mobile-composer", query: { view: "composer", compact: "1" }, compact: true },
+  {
+    name: "mobile-commands",
+    query: { view: "composer", compact: "1", theme: "light", model: "anthropic/claude-haiku-5-5" },
+    compact: true,
+    async act(page) {
+      await page.getByRole("button", { name: "Extensions", exact: true }).click();
+      await page.getByPlaceholder("Find a command").fill("goal");
+      await page.getByRole("button", { name: "/goal-status", exact: true }).click();
+      await page.getByRole("button", { name: "Run in chat" }).scrollIntoViewIfNeeded();
+    },
+  },
   { name: "mobile-overview-light", query: { tab: "overview", cwd: WORKTREE, compact: "1", theme: "light" }, compact: true },
 ];
 

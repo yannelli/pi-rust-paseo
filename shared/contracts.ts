@@ -3,6 +3,9 @@ import { z } from "zod";
 import { DECISIONS, OutputEntrySchema, RunDetailSchema, RunSummarySchema } from "./runs";
 import { WorkflowJsonSchema } from "./workflow";
 
+// Paseo widens top-level binary payloads on the wire, but doesn't export PluginWireInput.
+export type RpcPayload<T> = T extends Uint8Array ? Uint8Array : T;
+
 // Settings ------------------------------------------------------------------------------------
 
 export const AGENT_TOOL_MODES = ["all", "non-pi", "off"] as const;
@@ -138,12 +141,25 @@ export const settingsWriteRpc = defineRpc({
   output: z.object({ path: z.string() }),
 });
 
+export const fastModeReadRpc = defineRpc({
+  name: "pi.settings.fast-mode",
+  input: z.object({}),
+  output: z.object({ fastMode: z.boolean() }),
+});
+
+export const fastModeSupportRpc = defineRpc({
+  name: "pi.settings.fast-support",
+  input: z.object({ model: PiName.optional() }),
+  output: z.object({ available: z.boolean() }),
+});
+
 export const defaultsWriteRpc = defineRpc({
   name: "pi.settings.defaults",
   input: z.object({
     provider: z.string().nullable().optional(),
     model: z.string().nullable().optional(),
     thinking: z.string().nullable().optional(),
+    fastMode: z.boolean().optional(),
   }),
   output: z.object({ path: z.string() }),
 });

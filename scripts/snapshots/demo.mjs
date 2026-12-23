@@ -657,6 +657,7 @@ export function fixtures(now = Date.now()) {
       error: null,
     }),
     "pi.stats": ({ since }) => demoStats(now, since),
+    "pi.settings.fast-support": ({ model = "anthropic/claude-opus-5-5" }) => ({ available: model === "anthropic/claude-opus-5-5" }),
     "pi.models": () => ({
       models: ["anthropic/claude-opus-5-5", "anthropic/claude-sonnet-5-5", "anthropic/claude-haiku-5-5", "openai/gpt-6.1-terra", "openai/gpt-6.1-sol", "xai/grok-4.7"].map((id) => {
         const [provider, model] = id.split("/");

@@ -3,6 +3,7 @@ import type { PluginRpcContract, RpcInput, RpcOutput } from "@getpaseo/plugin";
 import type { input as ZodInput, output as ZodOutput, ZodType } from "zod";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import {
+  type RpcPayload,
   authCheckRpc,
   catalogRpc,
   dirInfoRpc,
@@ -19,6 +20,8 @@ import {
   extensionConfigReadRpc,
   extensionConfigWriteRpc,
   extensionsSearchRpc,
+  fastModeReadRpc,
+  fastModeSupportRpc,
   modelsRpc,
   overviewRpc,
   runControlRpc,
@@ -46,10 +49,12 @@ import {
   authCheck,
   doctor,
   extensionInfo,
+  fastModeSupport,
   listExtensions,
   listSessions,
   models,
   pruneSessions,
+  readFastMode,
   readSettings,
   readSettingsObject,
   removeSessions,
@@ -142,7 +147,7 @@ async function overview(_input: RpcInput<typeof overviewRpc>): Promise<RpcOutput
 export function registerHandlers(server: PluginServerContext, remember: (paseo: PaseoApi) => void): void {
   const handle = <I extends ZodType, O extends ZodType>(
     contract: PluginRpcContract<I, O>,
-    handler: (input: ZodOutput<I>, paseo: PaseoApi) => ZodInput<O> | Promise<ZodInput<O>>,
+    handler: (input: ZodOutput<I>, paseo: PaseoApi) => RpcPayload<ZodInput<O>> | Promise<RpcPayload<ZodInput<O>>>,
   ) => {
     server.handle(contract, (input, context) => {
       remember(context.paseo);
@@ -157,6 +162,8 @@ export function registerHandlers(server: PluginServerContext, remember: (paseo: 
   handle(modelsRpc, models);
   handle(settingsReadRpc, readSettings);
   handle(settingsWriteRpc, writeSettings);
+  handle(fastModeReadRpc, readFastMode);
+  handle(fastModeSupportRpc, fastModeSupport);
   handle(defaultsWriteRpc, writeDefaults);
   handle(sessionsListRpc, listSessions);
   handle(sessionsRemoveRpc, removeSessions);

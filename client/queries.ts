@@ -5,11 +5,12 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
 import type { input as ZodInput, output as ZodOutput, ZodType } from "zod";
+import type { RpcPayload } from "../shared/contracts";
 import { errorMessage } from "./ui";
 
 export function useRpcQuery<I extends ZodType, O extends ZodType>(
   contract: PluginRpcContract<I, O>,
-  input: ZodInput<I>,
+  input: RpcPayload<ZodInput<I>>,
   options: Omit<UseQueryOptions<ZodOutput<O>, Error>, "queryKey" | "queryFn"> = {},
 ) {
   const call = useRpc(contract);
@@ -29,13 +30,13 @@ export function useRpcMutation<I extends ZodType, O extends ZodType>(
     success?: string | ((result: ZodOutput<O>) => string | null);
     /** Show failures as an error toast. Default true. */
     toastErrors?: boolean;
-    onSuccess?: (result: ZodOutput<O>, input: ZodInput<I>) => void;
+    onSuccess?: (result: ZodOutput<O>, input: RpcPayload<ZodInput<I>>) => void;
   } = {},
 ) {
   const call = useRpc(contract);
   const client = useQueryClient();
   const toast = useToast();
-  return useMutation<ZodOutput<O>, Error, ZodInput<I>>({
+  return useMutation<ZodOutput<O>, Error, RpcPayload<ZodInput<I>>>({
     mutationFn: (input) => call(input),
     onSuccess: (result, input) => {
       for (const name of options.invalidates ?? []) void client.invalidateQueries({ queryKey: [name] });

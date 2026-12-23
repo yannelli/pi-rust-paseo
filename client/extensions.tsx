@@ -42,7 +42,7 @@ import {
 } from "./ui";
 import { WorkspaceChip, WorkspaceNotices } from "./workspaces";
 
-const INVALIDATES = ["ext.list", "ext.search", "pi.overview", "wf.catalog"] as const;
+const INVALIDATES = ["ext.list", "ext.search", "ext.commands", "pi.overview", "wf.catalog"] as const;
 
 type Act = (action: ExtensionAction, target: string) => void;
 

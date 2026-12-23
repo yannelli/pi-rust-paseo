@@ -1,6 +1,7 @@
 import type { PaseoApi } from "./server/paseo";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { pluginSettings } from "./shared/contracts";
+import { isPiProvider } from "./shared/status";
 import { stopCommandSessions } from "./server/extensions";
 import { registerHandlers } from "./server/handlers";
 import { stopLogins } from "./server/mcp";
@@ -27,7 +28,7 @@ export default function contribute(server: PluginServerContext) {
   server.addHook("agent.open.before", async ({ request }, context) => {
     remember(context.paseo);
     const mode = currentSettings().agentTools;
-    if (mode === "off" || (mode === "non-pi" && request.provider === "pi")) return;
+    if (mode === "off" || (mode === "non-pi" && isPiProvider(request.provider))) return;
     return { ...request, tools: [...request.tools, ...agentTools] };
   });
 

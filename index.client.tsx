@@ -1,11 +1,12 @@
 import type { PluginClientContext, PluginCommandCapabilities } from "@getpaseo/plugin/client";
 import { piRustIcon } from "./client/brand";
-import { setClient, PANEL_ID, SCREEN_ID, type ManagerParams } from "./client/host";
+import { DraftFastMode, DraftSettings } from "./client/composer";
+import { setClient, PANEL_ID, SCREEN_ID, SETTINGS_ID, type ManagerParams } from "./client/host";
 import { createWorktree } from "./client/workspaces";
 import { ManagerScreen, WorkflowsPanel } from "./client/manager";
 import { SettingsScreen } from "./client/settings";
 import { SidebarItem } from "./client/sidebar";
-import { startStatusPills } from "./client/status";
+import { StatusPill } from "./client/status";
 import { RunCardRow } from "./client/timeline-card";
 import {
   extensionsRunRpc,
@@ -53,7 +54,10 @@ export default function contribute(client: PluginClientContext) {
     locations: ["workspace", "explorer"],
     Component: WorkflowsPanel,
   });
-  client.addSettingsScreen({ id: "settings", title: "Pi Rust", icon: { svg: piRustIcon }, Component: SettingsScreen });
+  client.addSettingsScreen({ id: SETTINGS_ID, title: "Pi Rust", icon: { svg: piRustIcon }, Component: SettingsScreen });
+  client.addComposerItem({ id: "pi-rust-settings", Component: DraftSettings });
+  client.addComposerItem({ id: "pi-rust-fast-mode", Component: DraftFastMode });
+  client.addComposerPillItem({ id: "pi-rust-status", title: "Pi Rust", Component: StatusPill });
   client.addTimelineRenderer({
     kind: RUN_CARD_KIND,
     version: RUN_CARD_VERSION,
@@ -68,6 +72,14 @@ export default function contribute(client: PluginClientContext) {
     keywords: ["pi", "pi rust", "pi-rust", "overview", "doctor", "update"],
     context: "global",
     onSelect: (context) => open(context),
+  });
+  client.addCommandCenterItem({
+    id: "settings",
+    title: "Pi Rust: Settings",
+    icon: "Settings",
+    keywords: ["pi", "pi-rust", "fast mode", "defaults"],
+    context: "global",
+    onSelect: ({ openSettings }) => openSettings(SETTINGS_ID),
   });
   client.addCommandCenterItem({
     id: "extensions",
@@ -210,11 +222,5 @@ export default function contribute(client: PluginClientContext) {
     },
   });
 
-  // The Pi Rust pill in each agent's composer: background tasks, runs, goals, and timers.
-  const stopPills = startStatusPills(client);
-
-  return () => {
-    stopPills();
-    setClient(null);
-  };
+  return () => setClient(null);
 }

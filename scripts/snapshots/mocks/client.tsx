@@ -1,6 +1,7 @@
 // @getpaseo/plugin/client for the snapshot app: RPCs go to the demo server over HTTP and are
 // validated against their contracts on both sides, as Paseo does.
 import { useState } from "react";
+import { extensionCommandsRpc } from "../../../shared/contracts";
 
 async function post(path: string, body: unknown) {
   const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -25,7 +26,18 @@ const paseo = {
       throw new Error("The demo does not create worktrees.");
     },
   },
-  agents: { list: async () => ({ entries: [] }), ref: () => ({}), create: async () => ({ id: "agent-demo-new" }) },
+  agents: {
+    list: async () => ({ entries: [] }),
+    ref: (id: string) => ({
+      commands: async () => {
+        const installed = await callRpc(extensionCommandsRpc, {});
+        const builtins = ["fast", "context", "usage", "reload", "extensions"].map((name) => ({ name, description: "" }));
+        return { commands: [...builtins, ...installed.commands].map((entry) => ({ ...entry, kind: "command", argumentHint: "" })), error: null };
+      },
+      send: async (text: string, options: unknown) => console.log("send", id, text, options),
+    }),
+    create: async () => ({ id: "agent-demo-new" }),
+  },
 };
 
 export function usePaseo() {
@@ -39,8 +51,13 @@ export function useSettings(definition: any) {
 export function useWorkspace(_id: string, selector: (w: any) => unknown) {
   return selector((window as any).__workspace ?? {});
 }
+export function useComposer() {
+  const q = new URLSearchParams(location.search);
+  const agent = { provider: q.get("provider") ?? "pi", model: q.get("model") ?? "anthropic/claude-opus-5-5" };
+  return { context: q.get("view"), agent, focus: async () => {} };
+}
 export function useAgent(_id: string, selector: (a: any) => unknown) {
-  return selector({});
+  return selector(useComposer().agent);
 }
 export function useHosts() {
   return [];

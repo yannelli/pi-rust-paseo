@@ -1,15 +1,16 @@
-// Sign-in checks and stats through a fake pi: the arguments pi gets and how its answers parse.
+// Global settings, sign-in checks, and stats with a temporary agent directory and a fake pi.
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { before, test } from "node:test";
-import { authCheckRpc, pluginSettings, statsRpc } from "../shared/contracts";
-import { authCheck, authCheckArgs, stats } from "../server/manage";
+import { authCheckRpc, defaultsWriteRpc, pluginSettings, statsRpc } from "../shared/contracts";
+import { authCheck, authCheckArgs, readFastMode, stats, writeDefaults } from "../server/manage";
 import { applySettings } from "../server/pi";
 
 const root = mkdtempSync(path.join(tmpdir(), "pi-rust-manage-"));
 const agentDir = path.join(root, "agent");
+const settingsFile = path.join(agentDir, "settings.json");
 const fakePi = path.join(root, "pi");
 const calls = path.join(root, "calls.log");
 
@@ -33,6 +34,33 @@ before(() => {
   writeFileSync(fakePi, FAKE_PI);
   chmodSync(fakePi, 0o755);
   applySettings({ ...pluginSettings.schema.parse({}), agentDir, piPath: fakePi });
+});
+
+test("fast mode defaults to off and changes independently of the other global settings", async () => {
+  const settings = { defaultProvider: "openai", defaultModel: "gpt-6", defaultThinkingLevel: "high", retry: { enabled: true } };
+  writeFileSync(settingsFile, JSON.stringify(settings));
+  assert.deepEqual(await readFastMode({}), { fastMode: false });
+
+  await writeDefaults(defaultsWriteRpc.input.parse({ fastMode: true }));
+  assert.deepEqual(JSON.parse(readFileSync(settingsFile, "utf8")), { ...settings, fastMode: true });
+  await writeDefaults({ thinking: "low" });
+  assert.deepEqual(await readFastMode({}), { fastMode: true });
+
+  await writeDefaults(defaultsWriteRpc.input.parse({ fastMode: false }));
+  assert.deepEqual(await readFastMode({}), { fastMode: false });
+  assert.deepEqual(JSON.parse(readFileSync(settingsFile, "utf8")), { ...settings, defaultThinkingLevel: "low", fastMode: false });
+});
+
+test("fast mode rejects invalid settings without exposing or overwriting them", async () => {
+  const malformed = '{"key":private}';
+  writeFileSync(settingsFile, malformed);
+  await assert.rejects(readFastMode({}), { message: "settings.json is not valid JSON" });
+  await assert.rejects(writeDefaults({ fastMode: true }), { message: "settings.json is not valid JSON" });
+  assert.equal(readFileSync(settingsFile, "utf8"), malformed);
+
+  writeFileSync(settingsFile, JSON.stringify({ fastMode: "false" }));
+  await assert.rejects(readFastMode({}), /fastMode.*boolean/);
+  assert.equal(defaultsWriteRpc.input.safeParse({ fastMode: "false" }).success, false);
 });
 
 test("auth checks pass the provider and model read-only, never asking for credentials", () => {

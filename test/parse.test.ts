@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseExtensionList, parseInfo, parseModels, parsePackageList, parseSearch } from "../server/parse";
 import { stripAnsi } from "../server/pi";
-import { parseExtensionCommand, parseWorkflowCommand, tokenize } from "../shared/slash";
+import { matchCommands, parseExtensionCommand, parseWorkflowCommand, sessionCommands, tokenize } from "../shared/slash";
 import { statsRowName } from "../shared/stats";
 
 test("pi extensions list", () => {
@@ -64,6 +64,26 @@ test("pi --list-models", () => {
 
 test("ANSI escapes are stripped", () => {
   assert.equal(stripAnsi("\x1b[1mUser packages:\x1b[0m \x1b]8;;http://x\x07link\x1b]8;;\x07"), "User packages: link");
+});
+
+test("Pi session actions include extension commands but exclude skills and Paseo's internal commands", () => {
+  const entries = ["goal-status", "mcp:2", "paseo_tree", "paseo_capture_entries", "skill:plan", "fast on", ""].map((name) => ({
+    name, description: "Command help", argumentHint: "[args]",
+  }));
+  assert.deepEqual(sessionCommands([...entries, { ...entries[0], name: "plan", kind: "skill" }]), entries.slice(0, 2));
+});
+
+test("session search prioritizes loaded extension commands without exposing /fast or inactive commands", () => {
+  const commands = ["compact", "fast", "tasks", "review"].map((name) => ({ name, description: "Help", argumentHint: "" }));
+  const installed = [
+    { name: "tasks", extension: "native:@pi-rust-extensions/background-tasks/background-tasks", description: "" },
+    { name: "review", extension: "/workspace/.pi/extensions/check.ts", description: "" },
+    { name: "disabled", extension: "/workspace/.pi/extensions/old.ts", description: "" },
+  ];
+  assert.deepEqual(matchCommands(commands, installed, "").map((c) => c.name), ["tasks", "review", "compact"]);
+  assert.equal(matchCommands(commands, installed, "background")[0].name, "tasks");
+  assert.equal(matchCommands(commands, installed, "/REVIEW")[0].extension, "check");
+  assert.deepEqual(matchCommands(commands, [], "/fast"), []);
 });
 
 test("slash commands tokenize quotes and parse subcommands", () => {

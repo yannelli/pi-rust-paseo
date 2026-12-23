@@ -3,6 +3,11 @@ import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 import { RunSummarySchema } from "./runs";
 
+export function isPiProvider(provider: string | null | undefined): boolean {
+  const base = provider?.split("/", 1)[0];
+  return base === "pi" || base === "pi-rust";
+}
+
 export const BG_STATUSES = ["running", "completed", "failed", "killed", "timed_out", "lost"] as const;
 export type BgStatus = (typeof BG_STATUSES)[number];
 

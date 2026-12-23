@@ -9,9 +9,11 @@ import {
   SettingsSelect,
   SettingsSwitch,
 } from "@getpaseo/plugin/client/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Text } from "react-native";
-import { AGENT_TOOL_MODES, pluginSettings, type PluginSettingsValues } from "../shared/contracts";
+import { AGENT_TOOL_MODES, fastModeReadRpc, fastModeSupportRpc, pluginSettings, type PluginSettingsValues } from "../shared/contracts";
+import { useFastDefault } from "./composer";
 
 const TOOL_LABELS: Record<(typeof AGENT_TOOL_MODES)[number], string> = {
   all: "Every agent",
@@ -21,6 +23,8 @@ const TOOL_LABELS: Record<(typeof AGENT_TOOL_MODES)[number], string> = {
 
 export function SettingsScreen({ theme }: PluginSurfaceProps) {
   const settings = useSettings(pluginSettings);
+  const cache = useQueryClient();
+  const { available, current, save: saveFast } = useFastDefault(settings.status === "ready" ? {} : null);
   const [draft, setDraft] = useState<PluginSettingsValues | null>(null);
   const [revision, setRevision] = useState<string | null>(null);
   useEffect(() => {
@@ -29,9 +33,6 @@ export function SettingsScreen({ theme }: PluginSurfaceProps) {
       setRevision(settings.revision);
     }
   }, [settings.status, settings.status === "ready" ? settings.revision : null]);
-  if (settings.status === "loading" || !draft) {
-    return <Text style={{ color: theme.colors.foregroundMuted }}>Loading…</Text>;
-  }
   if (settings.status === "error" || settings.status === "invalid") {
     return (
       <SettingsSection title="Settings">
@@ -41,16 +42,35 @@ export function SettingsScreen({ theme }: PluginSurfaceProps) {
       </SettingsSection>
     );
   }
+  if (settings.status === "loading" || !draft) {
+    return <Text style={{ color: theme.colors.foregroundMuted }}>Loading…</Text>;
+  }
   const save = (next: PluginSettingsValues) => {
     setDraft(next);
-    void settings.save(next, settings.revision);
+    void settings.save(next, settings.revision).then((saved) => {
+      if (saved && (next.piPath !== settings.values.piPath || next.agentDir !== settings.values.agentDir)) {
+        void cache.invalidateQueries({ queryKey: [fastModeSupportRpc.name] });
+        void cache.invalidateQueries({ queryKey: [fastModeReadRpc.name] });
+      }
+    });
   };
   const saveText = (key: "piPath" | "agentDir" | "runnerPath") => (text: string) => setDraft({ ...draft, [key]: text });
   const textDirty = draft.piPath !== settings.values.piPath || draft.agentDir !== settings.values.agentDir || draft.runnerPath !== settings.values.runnerPath;
   return (
     <>
-      <SettingsSection title="pi">
+      <SettingsSection title="Defaults and paths">
         <SettingsCard>
+          {!available ? null : current.error ? (
+            <SettingsAction label="Cannot read fast mode" hint={current.error.message} actionLabel="Retry" onPress={() => void current.refetch()} />
+          ) : (
+            <SettingsSwitch
+              label="Fast mode by default"
+              hint="Your default Pi model supports fast mode. Using it can cost more."
+              value={current.data?.fastMode ?? false}
+              disabled={!current.data || saveFast.isPending}
+              onValueChange={(fastMode) => saveFast.mutate({ fastMode })}
+            />
+          )}
           <SettingsInput label="pi binary" hint="Empty: $PI_BIN, then pi on the daemon's PATH, ~/.local/bin, or ~/.cargo/bin." initialValue={draft.piPath} placeholder="/home/me/.local/bin/pi" onChangeText={saveText("piPath")} />
           <SettingsInput label="Agent directory" hint="Empty: $PI_CODING_AGENT_DIR, then ~/.pi/agent." initialValue={draft.agentDir} placeholder="~/.pi/agent" onChangeText={saveText("agentDir")} />
           <SettingsInput label="Workflow runner" hint="Empty: the pi-rust-ext binary of the installed workflows extension." initialValue={draft.runnerPath} placeholder="/path/to/pi-rust-ext" onChangeText={saveText("runnerPath")} />

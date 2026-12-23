@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { pluginSettings } from "../shared/contracts";
-import { pillLabel, pillVisible } from "../shared/status";
+import { isPiProvider, pillLabel, pillVisible } from "../shared/status";
 import { applySettings } from "../server/pi";
 import { listRuns } from "../server/runs";
 import { agentStatus, projectSlug, readGoals, readTasks, readTimers, statusSummary, stopTask, taskLog } from "../server/status";
@@ -124,6 +124,11 @@ test("timers and open goals", async () => {
   assert.equal(goals.length, 1);
   assert.equal(goals[0].title, "Ship rate limiting");
   assert.deepEqual([goals[0].tasksDone, goals[0].taskCount, goals[0].currentTask], [1, 3, "Implement"]);
+});
+
+test("draft and live Pi controls match only Pi harnesses and their profiles", () => {
+  for (const provider of ["pi", "pi-rust", "pi/work", "pi-rust/personal"]) assert.equal(isPiProvider(provider), true, provider);
+  for (const provider of [null, undefined, "omp", "pilot", "pi-other", "claude/pi"]) assert.equal(isPiProvider(provider), false, String(provider));
 });
 
 test("summaries per agent drive the composer pill", async () => {

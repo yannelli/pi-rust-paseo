@@ -121,11 +121,32 @@ export const SettingsCard = ({ children }: any) => {
   return <View style={{ backgroundColor: t.surface1, borderRadius: 10, borderWidth: 1, borderColor: t.border }}>{children}</View>;
 };
 export const SettingsRow = Row;
-export const SettingsSwitch = (p: any) => <Row {...p}><Text style={{ color: "#7ccba0" }}>{p.value ? "● on" : "○ off"}</Text></Row>;
+export const SettingsSwitch = (p: any) => <Row {...p}><Pressable accessibilityRole="switch" accessibilityLabel={p.label} disabled={p.disabled} onPress={() => p.onValueChange(!p.value)}><Text style={{ color: (window as any).__theme.colors.foreground }}>{p.value ? "On" : "Off"}</Text></Pressable></Row>;
 export const SettingsSelect = (p: any) => <Row {...p}><Text style={{ color: "#7ccba0" }}>{p.options.find((o: any) => o.value === p.value)?.label}</Text></Row>;
 export const SettingsInput = (p: any) => <Row {...p}><RNTextInput defaultValue={p.initialValue} placeholder={p.placeholder} style={{ color: "#fff", borderWidth: 1, borderColor: "#444", padding: 6 }} /></Row>;
 export const SettingsAction = (p: any) => <Row {...p}><Text style={{ color: "#7ccba0" }}>{p.actionLabel}</Text></Row>;
 export const ExternalLink = ({ children }: any) => <Text>{children}</Text>;
+export function ComposerPill({ icon, label, title, onPress }: any) {
+  const c = (window as any).__theme.colors;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={{ flexDirection: "row", alignItems: "center", gap: 6, height: 28, paddingHorizontal: 10, borderRadius: 8, backgroundColor: c.surface2, borderWidth: 1, borderColor: c.accent }}>
+      <Icon icon={icon} size={14} color={c.foreground} />
+      <Text style={{ color: c.foreground, fontSize: 12, fontWeight: "600" }}>{label}</Text>
+    </Pressable>
+  );
+}
+export function Action({ icon, title, disabled, onPress }: any) {
+  const c = (window as any).__theme.colors;
+  return (
+    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={{ flexDirection: "row", gap: 8, alignItems: "center", padding: 12, borderRadius: 8, backgroundColor: c.surface1 }}>
+      <Icon icon={icon} size={16} color={c.foregroundMuted} />
+      <Text style={{ color: c.foreground }}>{title}</Text>
+    </Pressable>
+  );
+}
+export function Toggle({ title, value, onValueChange, ...props }: any) {
+  return <Action {...props} title={`${title}: ${value ? "On" : "Off"}`} onPress={() => onValueChange({ value: !value })} />;
+}
 export function SidebarRow({ icon, label, active, onPress, trailing }: any) {
   const t = (window as any).__theme.colors;
   return (

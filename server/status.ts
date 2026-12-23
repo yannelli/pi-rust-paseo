@@ -11,6 +11,7 @@ import { isActive, type RunSummary } from "../shared/runs";
 import {
   RECENT_FAILURE_MS,
   isBad,
+  isPiProvider,
   type agentStatusRpc,
   type AgentStatusSummary,
   type BgStatus,
@@ -45,7 +46,7 @@ interface RawAgent {
 
 function toAgent(raw: RawAgent): AgentInfo {
   const provider = raw.provider ?? "";
-  const isPi = provider === "pi" || provider === "pi-rust" || provider.startsWith("pi/") || (raw.persistence?.provider ?? "").startsWith("pi");
+  const isPi = isPiProvider(provider) || isPiProvider(raw.persistence?.provider);
   return {
     id: raw.id,
     workspaceId: raw.workspaceId ?? null,

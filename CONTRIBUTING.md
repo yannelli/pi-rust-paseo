@@ -4,7 +4,7 @@ Thanks for helping with Pi Rust for Paseo. Bug reports, ideas, docs fixes, and c
 
 ## Quick start
 
-You need Node.js 24 (see `.nvmrc`). To try the plugin in Paseo, you also need Paseo 0.15.0 or newer and [Pi Rust](https://github.com/yannelli/pi-rust).
+You need Node.js 24 (see `.nvmrc`). To try the plugin in Paseo, you also need Paseo 0.21.6 or newer and [Pi Rust](https://github.com/yannelli/pi-rust).
 
 ```sh
 git clone https://github.com/yannelli/pi-rust-paseo.git
@@ -40,7 +40,7 @@ The tests use a fake `pi` that answers RPC requests, a fake workflow runner, rea
    paseo plugin logs pi-rust
    ```
 
-Check a change on a wide window and on a phone or narrow window, in a dark and a light theme.
+Check a change on a wide window and on a phone or narrow window, in a dark and a light theme. For composer changes, check both New workspace and a draft agent. Switch between Pi and another provider, then between models with and without fast mode. Open a Pi agent's pill, run an extension command with arguments, and scroll to the last item.
 
 ## Where things live
 

@@ -14,6 +14,8 @@ import type {
   extensionsListRpc,
   extensionsRunRpc,
   extensionsSearchRpc,
+  fastModeReadRpc,
+  fastModeSupportRpc,
   ModelInfo,
   modelsRpc,
   ScopeName,
@@ -29,6 +31,7 @@ import type {
 import { prettyJson, readText, writeAtomic } from "./fsutil";
 import { parseExtensionList, parseInfo, parseModels, parsePackageList, parseSearch } from "./parse";
 import { agentDir, forgetVersion, piCommand, piJson, projectDir, runPi } from "./pi";
+import { withPiRpc } from "./rpc";
 
 function requireCwd(scope: ScopeName, cwd: string | undefined): string | undefined {
   if (scope === "project" && !cwd) throw new Error("Project scope needs a working directory.");
@@ -49,7 +52,12 @@ export function settingsPath(scope: ScopeName, cwd?: string): string {
 export async function readSettingsObject(scope: ScopeName, cwd?: string): Promise<Record<string, unknown>> {
   const text = await readText(settingsPath(scope, cwd));
   if (!text?.trim()) return {};
-  const value = JSON.parse(text) as unknown;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error("settings.json is not valid JSON");
+  }
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("settings.json is not a JSON object");
   return value as Record<string, unknown>;
 }
@@ -145,6 +153,44 @@ export async function writeSettings({ scope, cwd, text }: RpcInput<typeof settin
   return { path: file };
 }
 
+export async function readFastMode(_input: RpcInput<typeof fastModeReadRpc>): Promise<RpcOutput<typeof fastModeReadRpc>> {
+  const { fastMode = false } = await readSettingsObject("global");
+  if (typeof fastMode !== "boolean") throw new Error("fastMode in settings.json must be a boolean");
+  return { fastMode };
+}
+
+type RpcModel = Pick<ModelInfo, "provider" | "id">;
+
+export async function fastModeSupport({ model }: RpcInput<typeof fastModeSupportRpc>): Promise<RpcOutput<typeof fastModeSupportRpc>> {
+  const selected = model?.replace(/^([^/:]+):/, "$1/");
+  try {
+    const { defaultProvider, defaultModel } = selected === undefined ? await readSettingsObject("global") : {};
+    const available = await withPiRpc(
+      process.cwd(),
+      async (rpc) => {
+        const response = await rpc.request({ type: "get_state" });
+        const state = response.data as { model?: RpcModel; fastModeAvailable?: boolean } | undefined;
+        if (response.success !== true || state?.fastModeAvailable !== true) return false;
+        const { provider, id } = state.model ?? {};
+        if (typeof provider !== "string" || !provider || typeof id !== "string" || !id) return false;
+        if (selected !== undefined && selected !== (selected.includes("/") ? `${provider}/${id}` : id)) return false;
+        if (defaultProvider !== undefined && defaultProvider !== provider) return false;
+        if (defaultModel !== undefined && defaultModel !== id) return false;
+
+        // pi can report fast mode for an invented model ID under a known provider.
+        const catalog = await rpc.request({ type: "get_available_models" });
+        const models = (catalog.data as { models?: RpcModel[] } | undefined)?.models;
+        return catalog.success === true && Array.isArray(models) && models.some((m) => m?.provider === provider && m?.id === id);
+      },
+      5_000,
+      { model: selected },
+    );
+    return { available };
+  } catch {
+    return { available: false };
+  }
+}
+
 export async function writeDefaults(input: RpcInput<typeof defaultsWriteRpc>): Promise<RpcOutput<typeof defaultsWriteRpc>> {
   const file = settingsPath("global");
   const settings = await readSettingsObject("global");
@@ -155,6 +201,7 @@ export async function writeDefaults(input: RpcInput<typeof defaultsWriteRpc>): P
     if (value === null || value.trim() === "") delete settings[key];
     else settings[key] = value.trim();
   }
+  if (input.fastMode !== undefined) settings.fastMode = input.fastMode;
   await writeAtomic(file, prettyJson(settings));
   return { path: file };
 }

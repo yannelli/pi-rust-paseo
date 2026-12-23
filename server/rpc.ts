@@ -1,5 +1,5 @@
-// A short-lived pi in RPC mode, for answers only a running pi has: its command list, and the
-// output of extension commands. Dialogs go to the caller that takes them; the rest are cancelled.
+// A short-lived pi in RPC mode for model capabilities, command lists, and extension commands.
+// Dialogs go to the caller that takes them; the rest are cancelled.
 // `PI_WORKFLOW_RUN` keeps the workflows extension from watching or reporting runs.
 import { spawn } from "node:child_process";
 import { piEnv, requirePi } from "./pi";
@@ -26,9 +26,21 @@ export interface PiRpc {
 }
 
 /** Runs `work` against a new pi; `timeoutMs` null leaves the time limit to `work`. */
-export function withPiRpc<T>(cwd: string, work: (rpc: PiRpc) => Promise<T>, timeoutMs: number | null = 60_000): Promise<T> {
+export function withPiRpc<T>(
+  cwd: string,
+  work: (rpc: PiRpc) => Promise<T>,
+  timeoutMs: number | null = 60_000,
+  modelProbe?: { model?: string },
+): Promise<T> {
   return new Promise((resolve, reject) => {
-    const child = spawn(requirePi(), ["--mode", "rpc", "--no-session", projectTrusted(cwd) ? "--approve" : "--no-approve"], {
+    const args = ["--mode", "rpc", "--no-session"];
+    if (modelProbe) {
+      args.push("--no-approve", "--no-extensions", "--no-mcp", "--no-tools", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files");
+      if (modelProbe.model !== undefined) args.push("--model", modelProbe.model);
+    } else {
+      args.push(projectTrusted(cwd) ? "--approve" : "--no-approve");
+    }
+    const child = spawn(requirePi(), args, {
       cwd,
       env: piEnv({ PI_WORKFLOW_RUN: "paseo", PI_OFFLINE: "1" }),
       stdio: ["pipe", "pipe", "ignore"],
@@ -60,6 +72,7 @@ export function withPiRpc<T>(cwd: string, work: (rpc: PiRpc) => Promise<T>, time
       });
     rpc.respond = (id, answer) => send({ type: "extension_ui_response", id, ...answer });
     child.on("error", (error) => finish(error));
+    child.stdin.on("error", (error) => finish(error));
     child.on("close", (code) => finish(new Error(`pi exited (${code}) before it answered`)));
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {

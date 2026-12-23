@@ -3,6 +3,7 @@
 import type { PluginClientContext, PluginScreenParams } from "@getpaseo/plugin/client";
 
 export const SCREEN_ID = "manager";
+export const SETTINGS_ID = "settings";
 export const PANEL_ID = "workflows";
 
 export type ManagerTab = "overview" | "extensions" | "mcp" | "subscriptions" | "plugins" | "skills" | "context" | "workflows" | "runs" | "sessions";
@@ -35,6 +36,10 @@ export function rememberCwd(cwd: string): void {
 
 export function setClient(client: PluginClientContext | null): void {
   current = client;
+}
+
+export function openPluginSettings(): void {
+  current?.openSettings(SETTINGS_ID);
 }
 
 export function openManager(params: ManagerParams = {}): void {
