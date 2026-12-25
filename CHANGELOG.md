@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org); the release workflow writes new entries from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [0.7.1] - 2026-12-25
+
+### Fixes and performance
+
+- fix(ui): stop warning about optional extensions (#4) (a2d2921)
+
+Changes since v0.7.0.
+
 ## [0.7.0] - 2026-12-23
 
 ### Features
