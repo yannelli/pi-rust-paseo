@@ -105,8 +105,8 @@ function Tiles({ cwd, overview, onNavigate }: { cwd: string; overview: Overview 
       <StatTile
         icon="Workflow"
         label="Workflows"
-        value={withoutWorkflows ? "Not set up" : workflows.data ? String(flows.length) : "…"}
-        hint={withoutWorkflows ? "Optional extension" : workflows.data ? (cwd ? `${project} in this workspace · ${flows.length - project} global` : `${flows.length} global`) : undefined}
+        value={withoutWorkflows ? "Not installed" : workflows.data ? String(flows.length) : "…"}
+        hint={withoutWorkflows ? undefined : workflows.data ? (cwd ? `${project} in this workspace · ${flows.length - project} global` : `${flows.length} global`) : undefined}
         onPress={() => onNavigate("workflows")}
       />
       <StatTile

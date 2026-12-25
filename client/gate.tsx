@@ -32,8 +32,6 @@ function useSetUp(name: string, ext: ExtensionInfo | undefined) {
 /** The whole tab for a feature whose extension is not installed: what it does and how to get it. */
 export function ExtensionSetup({ name, icon, title, body }: { name: string; icon: string; title: string; body: string }) {
   const { theme, compact } = useUi();
-  const { ext } = useExtension(name);
-  const setUp = useSetUp(name, ext);
   return (
     <Stack gap={12}>
       <Card style={{ alignItems: "center", paddingVertical: compact ? 28 : 40, paddingHorizontal: compact ? 16 : 24, gap: 12 }}>
@@ -47,12 +45,20 @@ export function ExtensionSetup({ name, icon, title, body }: { name: string; icon
           {body}
         </Txt>
         <View style={{ marginTop: 4 }}>
-          <Button variant="primary" icon={ext ? "Power" : "Download"} label={ext ? `Turn on ${name}` : `Install ${name}`} busy={setUp.busy} onPress={setUp.start} />
+          <InstallButton name={name} primary />
         </View>
-        <Txt size="xs" tone="muted" mono selectable style={{ textAlign: "center" }}>
-          {ext ? `pi extensions enable ${ext.reference}` : `pi install marketplace:${name}`}
-        </Txt>
       </Card>
+    </Stack>
+  );
+}
+
+/** Installs the extension, or turns it on when it is installed and off, with pi's error below on failure. */
+export function InstallButton({ name, primary }: { name: string; primary?: boolean }) {
+  const { ext } = useExtension(name);
+  const setUp = useSetUp(name, ext);
+  return (
+    <Stack gap={8} style={{ alignItems: "center" }}>
+      <Button variant={primary ? "primary" : "secondary"} small={!primary} icon={ext ? "Power" : "Download"} label={ext ? `Turn on ${name}` : `Install ${name}`} busy={setUp.busy} onPress={setUp.start} />
       {setUp.failed}
     </Stack>
   );

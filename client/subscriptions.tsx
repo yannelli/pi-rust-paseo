@@ -97,8 +97,8 @@ export function SubscriptionsTab() {
       <ExtensionSetup
         name="subscription-router"
         icon="Gauge"
-        title="Several subscriptions, one provider"
-        body="The subscription router keeps several Claude and Codex accounts behind the anthropic and openai-codex providers. Each model shows once, and a policy picks the account for each request and falls back to another provider when all are full."
+        title="Subscriptions"
+        body="Use several Claude and Codex accounts as one provider. Needs the subscription-router extension."
       />
     );
   }
@@ -111,7 +111,7 @@ function Subscriptions() {
   const data = state.data;
   return (
     <Stack gap={24}>
-      <ExtensionOff name="subscription-router">pi uses one account per provider until it is on.</ExtensionOff>
+      <ExtensionOff name="subscription-router">pi uses one account per provider while it is off.</ExtensionOff>
       <Row gap={10} justify="space-between" wrap>
         <Txt size="sm" tone="muted" style={{ flex: 1, minWidth: 240 }}>
           Several Claude and Codex subscriptions behind one provider: each model shows once, and a policy picks the account for each request, moves on when one is full, and falls back to another provider when all are.

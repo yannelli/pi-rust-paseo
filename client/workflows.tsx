@@ -168,8 +168,8 @@ function WorkflowList({
       <ExtensionSetup
         name="workflows"
         icon="Workflow"
-        title="Multi-agent workflows"
-        body="A workflow is a list of steps. One pi agent runs each step with its own model, tools, skills, and MCP servers; tasks can wait, repeat, loop until a goal, or wait for your approval. Runs need the workflows extension."
+        title="Workflows"
+        body="Steps that pi agents run in order, each with its own model and tools. Needs the workflows extension."
       />
     );
   }
@@ -184,7 +184,7 @@ function WorkflowList({
           <IconButton icon="RefreshCw" label="Refresh" onPress={() => void list.refetch()} />
         </Row>
       </Row>
-      {extension && !extension.installed ? <ExtensionOff name="workflows">Install it to run these workflows.</ExtensionOff> : null}
+      {extension && !extension.installed ? <ExtensionOff name="workflows">These workflows run once it is installed.</ExtensionOff> : null}
       {extension?.installed && extension.error ? (
         <Notice tone="warning" title="Workflows cannot run">
           {extension.error}

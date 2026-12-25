@@ -84,7 +84,7 @@ export function ContextTab({ cwd }: { cwd: string }) {
             ))}
           </Section>
           <Section title="Includes" description="With the context-include extension on, a line that is only @path/to/file.md in a context file pulls that file into the prompt. Paths are relative to the context file; ~ is your home directory.">
-            <ExtensionOff name="context-include">Context files keep their @path lines as plain text until it is on.</ExtensionOff>
+            <ExtensionOff name="context-include">@path lines stay plain text without it.</ExtensionOff>
             {includes !== "missing" ? <ConfigFiles name="context-include" cwd={cwd} /> : null}
           </Section>
         </>

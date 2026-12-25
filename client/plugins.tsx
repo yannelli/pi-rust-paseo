@@ -53,8 +53,8 @@ export function PluginsTab({ cwd }: { cwd: string }) {
       <ExtensionSetup
         name="claude-marketplace"
         icon="Store"
-        title="Claude Code plugins in pi"
-        body="Add Claude Code plugin marketplaces and install their plugins into pi. Their commands become prompt templates, and their skills, agents, hooks, and MCP servers load in pi sessions."
+        title="Claude plugins"
+        body="Install Claude Code plugins into pi. Needs the claude-marketplace extension."
       />
     );
   }
@@ -79,7 +79,7 @@ function ClaudePlugins({ cwd }: { cwd: string }) {
   const canProject = Boolean(cwd) && data?.projectTrusted !== false;
   return (
     <Stack gap={24}>
-      <ExtensionOff name="claude-marketplace">pi does not load these plugins, and the lists below are read-only, until it is on.</ExtensionOff>
+      <ExtensionOff name="claude-marketplace">pi does not load these plugins while it is off.</ExtensionOff>
       <View style={{ flexDirection: compact ? "column" : "row", alignItems: compact ? "stretch" : "center", justifyContent: "space-between", gap: 12 }}>
         <Txt size="sm" tone="muted" style={{ flex: compact ? undefined : 1 }}>
           Add Claude Code plugin marketplaces and install their plugins into pi: their commands become prompt templates, and their skills, agents, hooks, and MCP servers load in pi sessions after /reload.

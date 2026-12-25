@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 import { overviewRpc, runControlRpc, runsListRpc } from "../shared/contracts";
 import { costLabel, isActive, statusLabel, type Decision, type RunDetail, type RunStatus, type RunSummary, type StepStatus } from "../shared/runs";
 import { formatDuration } from "../shared/workflow";
+import { InstallButton } from "./gate";
 import { useRpcMutation, useRpcQuery } from "./queries";
 import { WorkspaceChip } from "./workspaces";
 import { Button, Chips, Empty, ErrorBox, Row, Spinner, Stack, StatusDot, Txt, relativeTime, runTone, tint, toneColor, useUi, type Tone } from "./ui";
@@ -225,15 +226,15 @@ export function RunsList({
       <Stack gap={12}>
         {header}
         {all.length === 0 ? (
-          <Empty
-            icon="Workflow"
-            title={queryCwd ? "No runs in this workspace" : "No runs yet"}
-            body={
-              withoutWorkflows
-                ? "Runs come from workflows, which need the workflows extension. The Workflows tab can install it."
-                : "Runs appear here when you start a workflow from the Workflows tab, from pi's /workflows, or when an agent runs one with its workflow tool."
-            }
-          />
+          withoutWorkflows ? (
+            <Empty icon="Workflow" title="No runs" body="Runs come from workflows, which need the workflows extension." action={<InstallButton name="workflows" primary />} />
+          ) : (
+            <Empty
+              icon="Workflow"
+              title={queryCwd ? "No runs in this workspace" : "No runs yet"}
+              body="Runs appear here when you start a workflow from the Workflows tab, from pi's /workflows, or when an agent runs one with its workflow tool."
+            />
+          )
         ) : (
           <Empty icon="ListFilter" title="No runs match this filter" />
         )}
