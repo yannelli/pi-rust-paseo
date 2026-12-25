@@ -61,9 +61,9 @@ export function OverviewTab({ cwd, onNavigate }: { cwd: string; onNavigate: (tab
       {cwd ? <WorkspaceNotices cwd={cwd} /> : null}
       {overview.error ? <ErrorBox error={overview.error} /> : null}
       {overview.data?.pi.error ? <ErrorBox title="pi" error={overview.data.pi.error} /> : null}
-      {overview.data && !overview.data.workflows.installed ? (
-        <Notice tone="warning" title="Workflows are not installed">
-          {overview.data.workflows.error ?? "Install marketplace:workflows on the Extensions tab."}
+      {overview.data?.workflows.installed && overview.data.workflows.error ? (
+        <Notice tone="warning" title="Workflows cannot run">
+          {overview.data.workflows.error}
         </Notice>
       ) : null}
       <Tiles cwd={cwd} overview={overview.data} onNavigate={onNavigate} />
@@ -91,6 +91,7 @@ function Tiles({ cwd, overview, onNavigate }: { cwd: string; overview: Overview 
   const flows = workflows.data?.workflows ?? [];
   const project = flows.filter((w) => w.source === "project").length;
   const runs = overview?.runs;
+  const withoutWorkflows = overview ? !overview.workflows.installed && flows.length === 0 : false;
   return (
     <Row gap={12} wrap align="stretch">
       <StatTile icon="Terminal" label="pi" value={overview?.pi.version ? `v${overview.pi.version}` : "…"} hint={overview?.pi.path ? shortPath(overview.pi.path) : undefined} />
@@ -104,8 +105,8 @@ function Tiles({ cwd, overview, onNavigate }: { cwd: string; overview: Overview 
       <StatTile
         icon="Workflow"
         label="Workflows"
-        value={workflows.data ? String(flows.length) : "…"}
-        hint={workflows.data ? (cwd ? `${project} in this workspace · ${flows.length - project} global` : `${flows.length} global`) : undefined}
+        value={withoutWorkflows ? "Not set up" : workflows.data ? String(flows.length) : "…"}
+        hint={withoutWorkflows ? "Optional extension" : workflows.data ? (cwd ? `${project} in this workspace · ${flows.length - project} global` : `${flows.length} global`) : undefined}
         onPress={() => onNavigate("workflows")}
       />
       <StatTile

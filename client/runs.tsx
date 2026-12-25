@@ -2,7 +2,7 @@
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
-import { runControlRpc, runsListRpc } from "../shared/contracts";
+import { overviewRpc, runControlRpc, runsListRpc } from "../shared/contracts";
 import { costLabel, isActive, statusLabel, type Decision, type RunDetail, type RunStatus, type RunSummary, type StepStatus } from "../shared/runs";
 import { formatDuration } from "../shared/workflow";
 import { useRpcMutation, useRpcQuery } from "./queries";
@@ -181,11 +181,13 @@ export function RunsList({
     [all],
   );
   const visible = useMemo(() => all.filter((run) => matches(run, filter)), [all, filter]);
+  const overview = useRpcQuery(overviewRpc, { cwd: cwd || undefined }, { staleTime: 30_000 });
+  const withoutWorkflows = overview.data ? !overview.data.workflows.installed : false;
 
   const label = (text: string, count: number) => (count ? `${text} · ${count}` : text);
   const header = (
     <Row gap={8} wrap justify="space-between">
-      <Chips
+      {all.length === 0 && filter === "all" ? <View /> : <Chips
         options={[
           { label: label("All", counts.all), value: "all" as const },
           { label: label("Active", counts.active), value: "active" as const },
@@ -194,7 +196,7 @@ export function RunsList({
         ]}
         value={filter}
         onChange={setFilter}
-      />
+      />}
       {cwd && scopeToggle ? (
         <Chips
           options={[
@@ -226,7 +228,11 @@ export function RunsList({
           <Empty
             icon="Workflow"
             title={queryCwd ? "No runs in this workspace" : "No runs yet"}
-            body="Runs appear here when you start a workflow from the Workflows tab, from pi's /workflows, or when an agent runs one with its workflow tool."
+            body={
+              withoutWorkflows
+                ? "Runs come from workflows, which need the workflows extension. The Workflows tab can install it."
+                : "Runs appear here when you start a workflow from the Workflows tab, from pi's /workflows, or when an agent runs one with its workflow tool."
+            }
           />
         ) : (
           <Empty icon="ListFilter" title="No runs match this filter" />
