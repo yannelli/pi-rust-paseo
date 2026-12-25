@@ -32,7 +32,9 @@ The images show sample data. [CONTRIBUTING.md](CONTRIBUTING.md#screenshots) expl
 
 - Paseo 0.21.6 or newer, with **Enable plugins** turned on in **Settings → Plugins**.
 - [Pi Rust](https://github.com/yannelli/pi-rust) on the machine that runs the Paseo daemon.
-- For workflows, the `workflows` extension: `pi install marketplace:workflows`, or install it from the plugin's Extensions tab. The status pill also reads the `background-tasks`, `goal`, `timers`, and `todo-tree` extensions when installed.
+- Optional extensions, only for the tabs that use them: `workflows` for Workflows and Runs, `subscription-router` for Subscriptions, `claude-marketplace` for Claude plugins, and `context-include` for includes. A tab whose extension is missing explains what it does and installs it in one tap. The status pill also reads the `background-tasks`, `goal`, `timers`, and `todo-tree` extensions when installed.
+
+![The Workflows tab on a new pi install: what workflows do, with an Install workflows button](assets/screenshots/setup.png)
 
 ## Install
 
@@ -174,7 +176,7 @@ With `marketplace:todo-tree` installed, open **Pi Rust → Todo Tree** once the 
 
 - `/workflow run <name> key=value` starts a run and adds a live card to the agent's timeline; `--worktree[=branch]` runs it in a new worktree and `--fg` in the foreground. `/workflow approve`, `stop`, `resume`, and `skip` control runs, `/workflow new` opens the editor on a new workflow, and `/workflow runs`, `status`, `list`, and `edit <name>` open the matching view. A run card shows a resume within about 10 seconds, wherever it came from.
 - `/pi-ext install|remove|enable|disable|update <source> [-l]` manages extensions.
-- Paseo agents get the `pi_workflows` and `pi_extensions` tools; `pi_extensions` can also run an extension's command, such as `deferred status`. An agent that starts a run gets the step reports as a message when the run ends. The tools cannot approve tasks.
+- Paseo agents get the `pi_extensions` tool, and `pi_workflows` when the `workflows` extension is installed; `pi_extensions` can also run an extension's command, such as `deferred status`. An agent that starts a run gets the step reports as a message when the run ends. The tools cannot approve tasks.
 
 ## Settings
 
@@ -188,7 +190,7 @@ With `marketplace:todo-tree` installed, open **Pi Rust → Todo Tree** once the 
 | Workflow runner | The installed `workflows` extension | The `pi-rust-ext` binary that runs workflows. |
 | Run in the background by default | On | Background runs keep going when the plugin stops. Foreground runs stop as interrupted and can resume. |
 | Report run ends to the agent | On | Sends the step reports to the agent that started a run. |
-| Agents with the tools | Every agent | Every agent, every agent except pi agents (they have the `workflow` tool), or none. |
+| Agents with the tools | Every agent | Every agent, every agent except pi agents (they have the `workflow` tool), or none. `pi_workflows` needs the `workflows` extension. |
 
 ## Data and permissions
 

@@ -100,7 +100,7 @@ Do not open a public issue. See [SECURITY.md](SECURITY.md).
 
 ## Screenshots
 
-The README images come from `scripts/snapshots`. It renders the plugin's real components with react-native-web against made-up data: a developer called Ada with an `acme-api` repository, two worktrees, demo runs, a Todo Tree board, background tasks, a goal, a timer, skills, context files, and Claude plugins. It uses a home directory and a fake `pi` under a temporary folder, so nothing from your machine appears in them.
+The README images come from `scripts/snapshots`. It renders the plugin's real components with react-native-web against made-up data: a developer called Ada with an `acme-api` repository, two worktrees, demo runs, a Todo Tree board, background tasks, a goal, a timer, skills, context files, and Claude plugins. It uses a home directory and a fake `pi` under a temporary folder, so nothing from your machine appears in them. The `setup` shots use a second demo, a new pi install without the optional extensions.
 
 ```sh
 npm --prefix scripts/snapshots ci

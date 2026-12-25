@@ -130,6 +130,9 @@ const shots = [
     },
   },
   { name: "mobile-overview-light", query: { tab: "overview", cwd: WORKTREE, compact: "1", theme: "light" }, compact: true },
+  // A new pi install with none of the optional extensions.
+  { name: "setup", fresh: true, query: { tab: "workflows", cwd: MAIN }, height: 640 },
+  { name: "mobile-setup", fresh: true, query: { tab: "subscriptions", cwd: MAIN, compact: "1", theme: "light" }, compact: true },
 ];
 
 async function capture(browser, url, shot) {
@@ -221,22 +224,34 @@ async function main() {
   execFileSync("npx", ["tsc", "-p", "tsconfig.test.json"], { cwd: repo, stdio: "inherit" });
   mkdirSync(out, { recursive: true });
   const file = await bundle();
-  const demo = setup();
-  const { server, url } = await startServer(demo, { bundle: file });
   const browser = await chromium.launch({ executablePath: chromePath() });
+  // SHOTS=name,name renders only those, and skips the compositions.
+  const only = process.env.SHOTS?.split(",").filter(Boolean);
+  const chosen = shots.filter((entry) => !only || only.includes(entry.name));
   try {
-    console.log("Screenshots");
-    // SHOTS=name,name renders only those, and skips the compositions.
-    const only = process.env.SHOTS?.split(",").filter(Boolean);
-    for (const shot of shots.filter((entry) => !only || only.includes(entry.name))) await capture(browser, url, shot);
-    if (only) return;
-    console.log("Compositions");
-    await compose(browser, url, path.join(out, "mobile.png"), mobileHtml(), { width: 1280, height: 820 });
-    await compose(browser, url, path.join(repo, "assets", "hero.png"), heroHtml(), { width: 1280, height: 640 });
+    // The demo server sets the plugin's settings and HOME for the whole process, so each demo
+    // gets its own server, one after the other.
+    for (const fresh of [false, true]) {
+      const batch = chosen.filter((shot) => Boolean(shot.fresh) === fresh);
+      const composing = !fresh && !only;
+      if (batch.length === 0 && !composing) continue;
+      const demo = setup({ fresh });
+      const { server, url } = await startServer(demo, { bundle: file, fresh });
+      try {
+        console.log(fresh ? "Screenshots of a new install" : "Screenshots");
+        for (const shot of batch) await capture(browser, url, shot);
+        if (composing) {
+          console.log("Compositions");
+          await compose(browser, url, path.join(out, "mobile.png"), mobileHtml(), { width: 1280, height: 820 });
+          await compose(browser, url, path.join(repo, "assets", "hero.png"), heroHtml(), { width: 1280, height: 640 });
+        }
+      } finally {
+        server.close();
+        demo.cleanup();
+      }
+    }
   } finally {
     await browser.close();
-    server.close();
-    demo.cleanup();
   }
 }
 
