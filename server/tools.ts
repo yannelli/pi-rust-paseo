@@ -6,7 +6,8 @@ import { isActive, statusLabel } from "../shared/runs";
 import { formatDuration, normalizeWorkflow, parseWorkflow, resolveAskModels, slug, workflowInputs } from "../shared/workflow";
 import { runExtensionCommand } from "./extensions";
 import { extensionCommand, extensionInfo, listExtensions, searchExtensions } from "./manage";
-import { appendRunCard, controlRun, getRun, listRuns, startRun, steerRun } from "./runs";
+import { isPiProvider } from "../shared/status";
+import { appendRunCard, controlRun, getRun, listRuns, startRun, steerRun, workflowsExtension } from "./runs";
 import { currentSettings } from "./pi";
 import { createRunWorktree } from "./where";
 import { deleteWorkflow, findWorkflow, getWorkflow, loadWorkflows, saveWorkflow } from "./workflows";
@@ -240,4 +241,10 @@ export const extensionsTool = defineAgentTool({
   },
 });
 
-export const agentTools: AgentToolDefinition[] = [workflowsTool, extensionsTool];
+/** The tools a new agent of `provider` gets: none, or pi_extensions plus pi_workflows when workflows are installed. */
+export async function toolsForAgent(provider: string): Promise<AgentToolDefinition[]> {
+  const mode = currentSettings().agentTools;
+  if (mode === "off" || (mode === "non-pi" && isPiProvider(provider))) return [];
+  const { installed } = await workflowsExtension();
+  return installed ? [workflowsTool, extensionsTool] : [extensionsTool];
+}

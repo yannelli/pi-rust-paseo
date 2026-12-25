@@ -6,7 +6,7 @@ import { View } from "react-native";
 import { contextRpc, type ContextFile, type ResourceFile } from "../shared/resources";
 import { ConfigFiles } from "./extension-detail";
 import { FileCard } from "./files";
-import { ExtensionGate } from "./gate";
+import { ExtensionOff, useExtension } from "./gate";
 import { useRpcQuery } from "./queries";
 import { Badge, ErrorBox, Notice, Row, Section, Spinner, Stack, Txt, shortPath, useUi } from "./ui";
 import { WorkspaceNotices } from "./workspaces";
@@ -21,6 +21,7 @@ function kb(bytes: number): string {
 
 export function ContextTab({ cwd }: { cwd: string }) {
   const data = useRpcQuery(contextRpc, { cwd: cwd || undefined }, { staleTime: 10_000 });
+  const { state: includes } = useExtension("context-include");
   const value = data.data;
   return (
     <Stack gap={24}>
@@ -68,7 +69,7 @@ export function ContextTab({ cwd }: { cwd: string }) {
               </Txt>
             ) : null}
             {value.contextFiles.map((file, index) => (
-              <ContextFileCard key={file.path} file={file} index={index} cwd={cwd} />
+              <ContextFileCard key={file.path} file={file} index={index} cwd={cwd} includesOn={includes === "on"} />
             ))}
             {value.missing.map((file) => (
               <FileCard
@@ -83,8 +84,8 @@ export function ContextTab({ cwd }: { cwd: string }) {
             ))}
           </Section>
           <Section title="Includes" description="With the context-include extension on, a line that is only @path/to/file.md in a context file pulls that file into the prompt. Paths are relative to the context file; ~ is your home directory.">
-            <ExtensionGate name="context-include">Context files keep their @path lines as plain text until it is on.</ExtensionGate>
-            <ConfigFiles name="context-include" cwd={cwd} />
+            <ExtensionOff name="context-include">@path lines stay plain text without it.</ExtensionOff>
+            {includes !== "missing" ? <ConfigFiles name="context-include" cwd={cwd} /> : null}
           </Section>
         </>
       ) : null}
@@ -135,7 +136,8 @@ function PromptPair({
   );
 }
 
-function ContextFileCard({ file, index, cwd }: { file: ContextFile; index: number; cwd: string }) {
+/** `includesOn`: context-include inlines the @path lines; without it they are plain text, so a missing file is no problem. */
+function ContextFileCard({ file, index, cwd, includesOn }: { file: ContextFile; index: number; cwd: string; includesOn: boolean }) {
   const { theme } = useUi();
   const label = file.origin === "agent" ? "pi agent directory" : file.origin === "workspace" ? "This workspace" : shortPath(file.path.replace(/\/[^/]+$/, "") || "/");
   return (
@@ -152,17 +154,20 @@ function ContextFileCard({ file, index, cwd }: { file: ContextFile; index: numbe
     >
       {file.includes.length ? (
         <Stack gap={4}>
-          {file.includes.map((include) => (
+          {file.includes.map((include) => {
+            const broken = includesOn && !include.exists;
+            return (
             <Row key={`${include.line}:${include.ref}`} gap={8}>
-              <Icon name={include.exists ? "CornerDownRight" : "CircleAlert"} size={13} color={include.exists ? theme.colors.foregroundMuted : theme.colors.statusWarning} />
+              <Icon name={broken ? "CircleAlert" : "CornerDownRight"} size={13} color={broken ? theme.colors.statusWarning : theme.colors.foregroundMuted} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Txt size="xs" mono numberOfLines={1} tone={include.exists ? "muted" : "warning"}>
-                  {`@${include.ref}${include.exists ? "" : " (missing)"}`}
+                <Txt size="xs" mono numberOfLines={1} tone={broken ? "warning" : "muted"}>
+                  {`@${include.ref}${broken ? " (missing)" : ""}`}
                 </Txt>
               </View>
               <Txt size="xs" tone="muted">{`line ${include.line}`}</Txt>
             </Row>
-          ))}
+            );
+          })}
         </Stack>
       ) : null}
       {file.origin === "parent" ? <Notice tone="muted">This file is above the workspace, so other projects under the same directory read it too.</Notice> : null}

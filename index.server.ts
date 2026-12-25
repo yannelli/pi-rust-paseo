@@ -1,13 +1,12 @@
 import type { PaseoApi } from "./server/paseo";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { pluginSettings } from "./shared/contracts";
-import { isPiProvider } from "./shared/status";
 import { stopCommandSessions } from "./server/extensions";
 import { registerHandlers } from "./server/handlers";
 import { stopLogins } from "./server/mcp";
-import { applySettings, currentSettings } from "./server/pi";
+import { applySettings } from "./server/pi";
 import { releaseRuns, startWatcher } from "./server/runs";
-import { agentTools } from "./server/tools";
+import { toolsForAgent } from "./server/tools";
 
 export default function contribute(server: PluginServerContext) {
   let paseo: PaseoApi | null = null;
@@ -27,9 +26,9 @@ export default function contribute(server: PluginServerContext) {
 
   server.addHook("agent.open.before", async ({ request }, context) => {
     remember(context.paseo);
-    const mode = currentSettings().agentTools;
-    if (mode === "off" || (mode === "non-pi" && isPiProvider(request.provider))) return;
-    return { ...request, tools: [...request.tools, ...agentTools] };
+    const tools = await toolsForAgent(request.provider);
+    if (tools.length === 0) return;
+    return { ...request, tools: [...request.tools, ...tools] };
   });
 
   const stopWatcher = startWatcher(() => paseo);

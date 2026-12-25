@@ -12,7 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..", "..");
 const require = createRequire(import.meta.url);
 
-export function startServer(demo, { bundle, port = 0 }) {
+export function startServer(demo, { bundle, port = 0, fresh = false }) {
   const build = path.join(repo, ".test-build");
   const pi = require(`${build}/server/pi.js`);
   const { pluginSettings } = require(`${build}/shared/contracts.js`);
@@ -22,7 +22,7 @@ export function startServer(demo, { bundle, port = 0 }) {
   const { registerHandlers } = require(`${build}/server/handlers.js`);
   const registry = new Map();
   registerHandlers({ handle: (contract, fn) => registry.set(contract.name, { contract, fn }) }, () => {});
-  const canned = fixtures();
+  const canned = fixtures(Date.now(), { fresh });
 
   const toReal = (value) => {
     if (typeof value === "string") return value.startsWith(HOME) ? demo.root + value : value;

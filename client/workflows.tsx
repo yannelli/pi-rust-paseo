@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { overviewRpc, workflowDeleteRpc, workflowGetRpc, workflowsListRpc, type ScopeName, type WorkflowListItem } from "../shared/contracts";
 import { CONTEXT_DESCRIPTIONS, type ContextMode } from "../shared/workflow";
 import { WorkflowEditor, type EditorTarget } from "./editor";
+import { ExtensionOff, ExtensionSetup } from "./gate";
 import { useRpcMutation, useRpcQuery } from "./queries";
 import { RunDialog } from "./run-dialog";
 import { RunsList } from "./runs";
@@ -160,6 +161,18 @@ function WorkflowList({
 
   const project = workflows.filter((w) => w.source === "project");
   const global = workflows.filter((w) => w.source === "global");
+  const extension = overview.data?.workflows;
+  const empty = Boolean(list.data) && workflows.length === 0 && fromMain.length === 0;
+  if (extension && !extension.installed && empty) {
+    return (
+      <ExtensionSetup
+        name="workflows"
+        icon="Workflow"
+        title="Workflows"
+        body="Steps that pi agents run in order, each with its own model and tools. Needs the workflows extension."
+      />
+    );
+  }
   return (
     <Stack gap={24}>
       <Row gap={10} wrap justify="space-between">
@@ -171,9 +184,10 @@ function WorkflowList({
           <IconButton icon="RefreshCw" label="Refresh" onPress={() => void list.refetch()} />
         </Row>
       </Row>
-      {overview.data && !overview.data.workflows.installed ? (
-        <Notice tone="warning" title="The workflows extension is not installed">
-          {overview.data.workflows.error ?? "Install marketplace:workflows on the Extensions tab."}
+      {extension && !extension.installed ? <ExtensionOff name="workflows">These workflows run once it is installed.</ExtensionOff> : null}
+      {extension?.installed && extension.error ? (
+        <Notice tone="warning" title="Workflows cannot run">
+          {extension.error}
         </Notice>
       ) : null}
       {cwd ? <WorkspaceNotices cwd={cwd} what="project workflows" /> : null}
@@ -182,7 +196,7 @@ function WorkflowList({
       {(list.data?.errors ?? []).map((error) => (
         <ErrorBox key={error} title="Unreadable workflow file" error={error} />
       ))}
-      {list.data && workflows.length === 0 && fromMain.length === 0 ? (
+      {empty ? (
         <Card>
           <Empty
             icon="Workflow"

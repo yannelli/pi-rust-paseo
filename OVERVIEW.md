@@ -37,11 +37,11 @@ Each pi agent's composer gets a **Pi Rust** pill beside Tasks and Subagents, and
 
 A **Workflows** panel in each workspace shows that workspace's workflows and runs, and fits a narrow pane or the Explorer. The sidebar row counts active runs and runs waiting for approval. In an agent's composer, `/workflow run <name> key=value` starts a run and adds a live run card to that agent's timeline, and `--worktree` runs it in a new worktree. `/workflow approve`, `stop`, `resume`, and `skip` control runs, `/workflow new` opens the editor on a new workflow, and `/pi-ext install <source>` manages extensions.
 
-Paseo agents get two tools, `pi_workflows` and `pi_extensions`, so an agent can create, run (also in a new worktree), and watch workflows, or manage extensions. An agent that starts a run gets the step reports as a message when the run ends. The tools cannot approve tasks; you approve them in Paseo or pi.
+Paseo agents get two tools, `pi_workflows` (when the `workflows` extension is installed) and `pi_extensions`, so an agent can create, run (also in a new worktree), and watch workflows, or manage extensions. An agent that starts a run gets the step reports as a message when the run ends. The tools cannot approve tasks; you approve them in Paseo or pi.
 
 ## Setup
 
-Install Pi Rust on the daemon machine, and install the `workflows` extension (`marketplace:workflows`) for workflows; the Extensions tab can install it. The plugin finds pi through its settings, `$PI_BIN`, or `PATH`, and reads `~/.pi/agent` unless `PI_CODING_AGENT_DIR` or the plugin settings name another directory. It needs Paseo 0.21.6 or later. It has been tested on Linux.
+Install Pi Rust on the daemon machine. Extensions are optional: `workflows` for workflows and runs, `subscription-router` for subscriptions, `claude-marketplace` for Claude plugins, and `context-include` for includes. A tab whose extension is missing says what it does and installs it in one tap. The plugin finds pi through its settings, `$PI_BIN`, or `PATH`, and reads `~/.pi/agent` unless `PI_CODING_AGENT_DIR` or the plugin settings name another directory. It needs Paseo 0.21.6 or later. It has been tested on Linux.
 
 ## Settings
 

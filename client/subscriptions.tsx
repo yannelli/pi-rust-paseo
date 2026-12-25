@@ -23,7 +23,7 @@ import {
   type SubscriptionBase,
   type UsageWindow,
 } from "../shared/router";
-import { ExtensionGate } from "./gate";
+import { ExtensionOff, ExtensionSetup, useExtension } from "./gate";
 import { useRpcMutation, useRpcQuery } from "./queries";
 import {
   Badge,
@@ -91,12 +91,27 @@ function windowTone(used: number): Tone {
 }
 
 export function SubscriptionsTab() {
+  const { state: router } = useExtension("subscription-router");
+  if (router === "missing") {
+    return (
+      <ExtensionSetup
+        name="subscription-router"
+        icon="Gauge"
+        title="Subscriptions"
+        body="Use several Claude and Codex accounts as one provider. Needs the subscription-router extension."
+      />
+    );
+  }
+  return <Subscriptions />;
+}
+
+function Subscriptions() {
   const state = useRouterState();
   const refresh = useRpcMutation(routerRunRpc, { invalidates: INVALIDATES, success: (result) => (result.ok ? "Usage refreshed." : null) });
   const data = state.data;
   return (
     <Stack gap={24}>
-      <ExtensionGate name="subscription-router">The subscription router keeps several Claude and Codex accounts behind one provider and picks one for each request.</ExtensionGate>
+      <ExtensionOff name="subscription-router">pi uses one account per provider while it is off.</ExtensionOff>
       <Row gap={10} justify="space-between" wrap>
         <Txt size="sm" tone="muted" style={{ flex: 1, minWidth: 240 }}>
           Several Claude and Codex subscriptions behind one provider: each model shows once, and a policy picks the account for each request, moves on when one is full, and falls back to another provider when all are.

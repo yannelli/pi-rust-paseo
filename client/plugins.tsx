@@ -6,7 +6,7 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { claudeRunRpc, claudeStateRpc, type ClaudeAction, type ClaudePlugin, type ClaudeScope, type Marketplace, type PluginStatus } from "../shared/claude";
-import { ExtensionGate, useExtension } from "./gate";
+import { ExtensionOff, ExtensionSetup, useExtension } from "./gate";
 import { useRpcMutation, useRpcQuery } from "./queries";
 import {
   Badge,
@@ -47,6 +47,21 @@ interface Run {
 }
 
 export function PluginsTab({ cwd }: { cwd: string }) {
+  const { state } = useExtension("claude-marketplace");
+  if (state === "missing") {
+    return (
+      <ExtensionSetup
+        name="claude-marketplace"
+        icon="Store"
+        title="Claude plugins"
+        body="Install Claude Code plugins into pi. Needs the claude-marketplace extension."
+      />
+    );
+  }
+  return <ClaudePlugins cwd={cwd} />;
+}
+
+function ClaudePlugins({ cwd }: { cwd: string }) {
   const { theme, compact } = useUi();
   const { ext } = useExtension("claude-marketplace");
   const state = useRpcQuery(claudeStateRpc, { cwd: cwd || undefined }, { staleTime: 10_000 });
@@ -64,7 +79,7 @@ export function PluginsTab({ cwd }: { cwd: string }) {
   const canProject = Boolean(cwd) && data?.projectTrusted !== false;
   return (
     <Stack gap={24}>
-      <ExtensionGate name="claude-marketplace">Claude plugins are installed and staged by this extension; until it is on, the lists below are read-only.</ExtensionGate>
+      <ExtensionOff name="claude-marketplace">pi does not load these plugins while it is off.</ExtensionOff>
       <View style={{ flexDirection: compact ? "column" : "row", alignItems: compact ? "stretch" : "center", justifyContent: "space-between", gap: 12 }}>
         <Txt size="sm" tone="muted" style={{ flex: compact ? undefined : 1 }}>
           Add Claude Code plugin marketplaces and install their plugins into pi: their commands become prompt templates, and their skills, agents, hooks, and MCP servers load in pi sessions after /reload.

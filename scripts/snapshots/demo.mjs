@@ -114,8 +114,12 @@ function run(runsDir, state, extras = {}) {
   if (extras.link) write(path.join(dir, "paseo.json"), extras.link);
 }
 
-/** Builds the demo under a new temporary root and returns how to reach it. */
-export function setup() {
+/**
+ * Builds the demo under a new temporary root and returns how to reach it. `fresh` leaves out
+ * everything optional extensions write (workflows, runs, the router, Claude plugins, background
+ * tasks, timers, goals, and the Todo Tree), as on a new pi install.
+ */
+export function setup({ fresh = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-rust-paseo-demo-"));
   const real = (fake) => path.join(root, fake);
   const agentDir = real(`${HOME}/.pi/agent`);
@@ -186,6 +190,9 @@ export function setup() {
   write(path.join(agentDir, "prompts", "review.md"), "---\ndescription: Review the staged changes\nargument-hint: \"[focus]\"\n---\n\nReview the staged changes. Focus on $ARGUMENTS.\n");
   write(path.join(agentDir, "prompts", "standup.md"), "---\ndescription: Summarize yesterday's commits for standup\n---\n\nSummarize my commits since yesterday morning.\n");
 
+  const runsDir = path.join(agentDir, "ext", "workflows", "runs");
+  let sleeper = null;
+  if (!fresh) {
   // Subscriptions: two Claude accounts (the second at its 5-hour limit) and two Codex accounts,
   // a threshold policy with a Codex fallback, and a router model.
   const routerData = path.join(agentDir, "ext", "subscription-router");
@@ -293,7 +300,6 @@ export function setup() {
   write(real(`${WORKTREE}/.pi/ext/workflows/definitions/rate-limit-check.json`), rateLimitCheck);
 
   // Runs.
-  const runsDir = path.join(agentDir, "ext", "workflows", "runs");
   run(
     runsDir,
     {
@@ -380,7 +386,7 @@ export function setup() {
   });
 
   // Background tasks, a timer, and a goal of Ada's pi session in the worktree.
-  const sleeper = spawn("sleep", ["900"], { detached: true, stdio: "ignore" });
+  sleeper = spawn("sleep", ["900"], { detached: true, stdio: "ignore" });
   sleeper.unref();
   const tasks = path.join(agentDir, "ext", "background-tasks", "sessions", SESSION);
   const task = (id, fields, output = "") => {
@@ -428,12 +434,14 @@ export function setup() {
     updatedAt: now,
   });
 
+  }
+
   const agent = { id: AGENT_ID, provider: "pi", cwd: real(WORKTREE), workspaceId: "wks-acme-rate", persistence: { provider: "pi", sessionId: SESSION } };
   const paseo = { agents: { list: async () => ({ entries: [{ agent }] }), ref: () => ({ refresh: async () => null, current: () => agent }) } };
 
   // Active runs keep a fresh heartbeat, as their runner would, so none reads as stale.
   const heartbeat = setInterval(() => {
-    for (const id of fs.readdirSync(runsDir)) {
+    for (const id of fs.existsSync(runsDir) ? fs.readdirSync(runsDir) : []) {
       const file = path.join(runsDir, id, "run.json");
       const state = JSON.parse(fs.readFileSync(file, "utf8"));
       if (state.status === "running" || state.status === "waiting") {
@@ -462,11 +470,13 @@ process.stdin.on("end", () => process.exit(0));
 `);
   fs.chmodSync(fakePi, 0o755);
 
-  write(path.join(agentDir, "ext", "todo-tree", "sessions", SESSION, "board.json"), fs.readFileSync(new URL("../../test/fixtures/todo-tree.json", import.meta.url), "utf8"));
-  write(path.join(agentDir, "marketplace", "packages", "todo-tree", "package.json"), {
-    piMarketplace: { name: "todo-tree" },
-    pi: { native: [{ command: fakePi, args: ["todo-tree"] }] },
-  });
+  if (!fresh) {
+    write(path.join(agentDir, "ext", "todo-tree", "sessions", SESSION, "board.json"), fs.readFileSync(new URL("../../test/fixtures/todo-tree.json", import.meta.url), "utf8"));
+    write(path.join(agentDir, "marketplace", "packages", "todo-tree", "package.json"), {
+      piMarketplace: { name: "todo-tree" },
+      pi: { native: [{ command: fakePi, args: ["todo-tree"] }] },
+    });
+  }
 
   return {
     root,
@@ -476,7 +486,7 @@ process.stdin.on("end", () => process.exit(0));
     cleanup() {
       clearInterval(heartbeat);
       try {
-        process.kill(-sleeper.pid, "SIGKILL");
+        if (sleeper) process.kill(-sleeper.pid, "SIGKILL");
       } catch {
         // Already gone.
       }
@@ -601,16 +611,25 @@ function mcpLogin(name) {
   return { id: "0f1e2d3c4b5a6978", name, state: "waiting", url, message: null, output: `Sign in to MCP server "${name}" in your browser:\n${url}\n` };
 }
 
+/** The extensions of a new pi install: a few from the marketplace and the built-ins. */
+const freshExtensionNames = [
+  ["ask-user-question", true],
+  ["web-search", true],
+];
+
 /** Canned answers for the RPCs that would otherwise run pi on the rendering machine. */
-export function fixtures(now = Date.now()) {
+export function fixtures(now = Date.now(), { fresh = false } = {}) {
+  const installed = fresh ? freshExtensionNames : extensionNames;
   return {
     "status.todo.edit": () => ({ message: "Saved." }),
     "pi.overview": () => ({
       pi: { path: `${HOME}/.local/bin/pi`, version: "0.12.10", error: null },
       agentDir: `${HOME}/.pi/agent`,
       defaults: { provider: "anthropic", model: "claude-opus-5-5", thinking: "medium" },
-      workflows: { installed: true, version: "0.5.13", runner: `${HOME}/.pi/agent/marketplace/bin/v0.5.13/pi-rust-ext workflows`, error: null },
-      runs: { active: 3, approvals: 1 },
+      workflows: fresh
+        ? { installed: false, version: null, runner: null, error: "The workflows extension is not installed. Install marketplace:workflows on the Extensions tab." }
+        : { installed: true, version: "0.5.13", runner: `${HOME}/.pi/agent/marketplace/bin/v0.5.13/pi-rust-ext workflows`, error: null },
+      runs: fresh ? { active: 0, approvals: 0 } : { active: 3, approvals: 1 },
       pid: 4242,
     }),
     "pi.doctor": () => ({
@@ -695,13 +714,13 @@ export function fixtures(now = Date.now()) {
     }),
     "ext.list": () => ({
       extensions: [
-        ...extensionNames.map(([name, enabled]) => ({ reference: `native:@pi-rust-extensions/${name}/${name}`, name, enabled, source: `marketplace:${name}`, builtin: false })),
+        ...installed.map(([name, enabled]) => ({ reference: `native:@pi-rust-extensions/${name}/${name}`, name, enabled, source: `marketplace:${name}`, builtin: false })),
         { reference: "builtin:mcp", name: "mcp", enabled: true, source: "builtin", builtin: true },
         { reference: "builtin:codemode", name: "codemode", enabled: true, source: "builtin", builtin: true },
       ],
-      packages: extensionNames.map(([name]) => ({ source: `marketplace:${name}`, path: `${HOME}/.pi/agent/marketplace/packages/${name}`, filtered: name === "permissions", scope: "global" })),
+      packages: installed.map(([name]) => ({ source: `marketplace:${name}`, path: `${HOME}/.pi/agent/marketplace/packages/${name}`, filtered: name === "permissions", scope: "global" })),
     }),
-    "ext.search": () => ({ results: marketplace.map(([name, description, installed]) => ({ name, version: "0.5.13", installed, description })), error: null }),
+    "ext.search": () => ({ results: marketplace.map(([name, description, tag]) => ({ name, version: "0.5.13", installed: fresh ? null : tag, description })), error: null }),
     "ext.info": ({ name }) => ({ title: name, description: marketplace.find(([n]) => n === name)?.[1] ?? "", fields: { Version: "0.5.13", Install: `pi install marketplace:${name}` }, text: name }),
     "wf.catalog": () => ({
       skills: ["code-review", "release-notes", "workflow-create", "workflow-optimize"],
