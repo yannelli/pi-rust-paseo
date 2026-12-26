@@ -17,6 +17,7 @@ A [Paseo](https://paseo.sh) plugin for [Pi Rust](https://github.com/yannelli/pi-
 - Approve or skip a task that waits, end a wait, message the working agent, stop, resume, and delete runs.
 - Set the fast mode default when creating an agent. Open the Pi Rust pill in chat for session controls, Todo Tree, plugin settings, and live activity.
 - Give Paseo agents tools to run workflows and manage extensions.
+- Run pi agents on the **Pi Rust** provider, where every subagent and workflow run shows as a child agent you can open.
 
 ![Overview with tiles for pi, extensions, workflows, and runs, the default model, maintenance actions, health, and subscription limits](assets/screenshots/overview.png)
 
@@ -30,7 +31,7 @@ The images show sample data. [CONTRIBUTING.md](CONTRIBUTING.md#screenshots) expl
 
 ## What you need
 
-- Paseo 0.21.6 or newer, with **Enable plugins** turned on in **Settings → Plugins**.
+- Paseo 0.21.6 or newer, with **Enable plugins** turned on in **Settings → Plugins**. Subagent runs show as children on the Pi Rust provider from Paseo 0.22.
 - [Pi Rust](https://github.com/yannelli/pi-rust) on the machine that runs the Paseo daemon.
 - Optional extensions, only for the tabs that use them: `workflows` for Workflows and Runs, `subscription-router` for Subscriptions, `claude-marketplace` for Claude plugins, and `context-include` for includes. A tab whose extension is missing explains what it does and installs it in one tap. The status pill also reads the `background-tasks`, `goal`, `timers`, `todo-tree`, and `subagents` extensions when installed.
 
@@ -174,6 +175,19 @@ With `marketplace:todo-tree` installed, open **Pi Rust → Todo Tree** once the 
 
 [View the phone layout](assets/screenshots/mobile-todo-tree.png)
 
+### Pi Rust provider
+
+The plugin adds a **Pi Rust** provider: pi in ACP mode (`pi --mode acp`), with the models, thinking levels, and commands pi offers. Choose it when you create an agent. With `marketplace:subagents` installed, each subagent run the agent starts shows as a child agent under the call that started it, on Paseo 0.22 or later:
+
+- one child per run of a `subagent` call, single or parallel, in the foreground or the background;
+- a resumed run as a new child under the resume call;
+- each run of a `subagent_workflow` script under the workflow call, its description starting with the workflow's name;
+- runs that a subagent starts under that subagent.
+
+A child's timeline is the run's pi session: its prompt, messages, thinking, and tool calls, up to 200 items. It stays running until the run ends, and then shows completed, failed, or canceled. A run whose process is gone shows failed. When you open an existing agent, its earlier runs appear before the first prompt. The `subagent` and `subagent_workflow` calls show as subagent rows with the agent and task.
+
+The built-in **Pi** provider keeps working as before; Paseo shows its children only for single `subagent` calls.
+
 ### Composer and agents
 
 - `/workflow run <name> key=value` starts a run and adds a live card to the agent's timeline; `--worktree[=branch]` runs it in a new worktree and `--fg` in the foreground. `/workflow approve`, `stop`, `resume`, and `skip` control runs, `/workflow new` opens the editor on a new workflow, and `/workflow runs`, `status`, `list`, and `edit <name>` open the matching view. A run card shows a resume within about 10 seconds, wherever it came from.
@@ -204,12 +218,14 @@ Project workflows and settings follow pi's project trust: the plugin does not sa
 
 The plugin starts runs the way pi does. It writes `run.json` in `<agentDir>/ext/workflows/runs/<id>/` and starts `pi-rust-ext workflows --runner <dir>` detached, so runs outlive the plugin. Commands to a runner (`stop`, `skip`, `approve`, `mode`, `interrupt`) are JSON files in the run's `commands/` folder, and messages to the working agent are JSON strings in `inbox/`. The plugin keeps `sessions/<pid>` fresh, so a foreground run stops when the plugin stops, as it does when pi quits.
 
+The Pi Rust provider starts `pi --mode acp` (with `--agent-dir` when the setting names one) through Paseo's ACP runtime. For each session it reads the `state.json` of every run whose `owner` is the session id, or the id of a run it already shows, about once a second while runs are active. A run opens as a provider subsession beneath its owner, with the run's `toolCallId` as the spawning tool call, and its timeline follows the run's `sessionFile`.
+
 The skill catalog comes from `pi --mode rpc` with `PI_WORKFLOW_RUN` set, so that pi does not watch or report runs. A Paseo pi agent's persistence session id is its pi session id; the status pill uses it to find the agent's background tasks, timers, Todo Tree board (`<agentDir>/ext/todo-tree/sessions/<sessionId>/board.json`), and subagent runs (each `<agentDir>/ext/subagents/runs/<id>/state.json` whose `owner` is the session id). Steering writes a letter to `ext/subagents/mailbox/<run id>/`; stop and background write `control/stop` and `control/background` in the run directory, which the extension takes. The installed marketplace binary handles edits through `pi-rust-ext todo-tree --user <sessionId>`, records them as user actions, and checks the board's epoch. Edits do not call a model.
 
 | Path | Contents |
 | --- | --- |
 | `shared/` | The workflow format and its validation (matching `extensions/workflows/src/model.rs`), run and status types, and RPC contracts |
-| `server/` | pi commands, workflow files, the runner protocol, status readers, skills, prompts, context, Claude plugins, agent tools |
+| `server/` | pi commands, workflow files, the runner protocol, status readers, skills, prompts, context, Claude plugins, agent tools, the Pi Rust provider |
 | `client/` | The Pi Rust screen, the Workflows panel, the run card, the status pill, and settings |
 | `test/` | Node tests with a fake `pi`, a fake runner, and temporary agent directories |
 | `scripts/` | Releases and screenshots |

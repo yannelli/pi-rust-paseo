@@ -12,6 +12,7 @@ Manage [Pi Rust](https://github.com/yannelli/pi-rust) from Paseo: pi itself, its
 - **Workflows.** Workflows shown as pipelines of steps with their models, approvals, loops, and waits. Create, edit, copy, and delete them in a form or as JSON, with the same validation as pi. A model can draft one from a description. New workflows start with `anthropic/claude-opus-5-5` at medium thinking.
 - **Runs.** A live view of every run: a step timeline, the agent's output as it writes, step reports, shared memory, and the runner log. Approve or skip a task that waits, end a wait, message the working agent, stop, resume, switch between background and foreground, and delete runs. Runs waiting for you come first.
 - **Sessions.** pi's saved sessions grouped by workspace, with delete and prune.
+- **Pi Rust provider.** pi in ACP mode as a Paseo provider. On Paseo 0.22 or later, each run of the `subagents` extension shows as a child agent under the call that started it: single and parallel runs, resumes, every run of a workflow script, and runs a subagent starts. A child's timeline is the run's pi session, and it ends with the run.
 
 ## Workspaces and worktrees
 
@@ -42,7 +43,7 @@ Paseo agents get two tools, `pi_workflows` (when the `workflows` extension is in
 
 ## Setup
 
-Install Pi Rust on the daemon machine. Extensions are optional: `workflows` for workflows and runs, `subscription-router` for subscriptions, `claude-marketplace` for Claude plugins, and `context-include` for includes. A tab whose extension is missing says what it does and installs it in one tap. The plugin finds pi through its settings, `$PI_BIN`, or `PATH`, and reads `~/.pi/agent` unless `PI_CODING_AGENT_DIR` or the plugin settings name another directory. It needs Paseo 0.21.6 or later. It has been tested on Linux.
+Install Pi Rust on the daemon machine. Extensions are optional: `workflows` for workflows and runs, `subscription-router` for subscriptions, `claude-marketplace` for Claude plugins, and `context-include` for includes. A tab whose extension is missing says what it does and installs it in one tap. The plugin finds pi through its settings, `$PI_BIN`, or `PATH`, and reads `~/.pi/agent` unless `PI_CODING_AGENT_DIR` or the plugin settings name another directory. It needs Paseo 0.21.6 or later; subagent children on the Pi Rust provider need Paseo 0.22. It has been tested on Linux.
 
 ## Settings
 
@@ -54,4 +55,4 @@ Install Pi Rust on the daemon machine. Extensions are optional: `workflows` for 
 
 ## What it reads and changes
 
-It runs `pi` and `git` commands, reads and writes pi's settings, workflow definitions, run directories, session files, and `mcp.json` files, starts the workflows runner as a detached process, and creates Paseo worktrees when you ask for one. The plugin reads the session's Todo Tree board and sends edits to the installed extension as user actions without calling a model. It reads the state files of the session's subagent runs, and writes their steering messages and stop and background requests where the extension picks them up. Project workflows and settings follow pi's project trust: the plugin does not save project workflows where pi does not trust the directory. Updates and installs download from the Pi Rust releases, the extension marketplace, npm, or Git, as `pi` does. The plugin sends nothing anywhere else.
+It runs `pi` and `git` commands, reads and writes pi's settings, workflow definitions, run directories, session files, and `mcp.json` files, starts the workflows runner as a detached process, and creates Paseo worktrees when you ask for one. The plugin reads the session's Todo Tree board and sends edits to the installed extension as user actions without calling a model. It reads the state files of the session's subagent runs, and writes their steering messages and stop and background requests where the extension picks them up. The Pi Rust provider runs `pi --mode acp` and reads the same state files and the runs' session files. Project workflows and settings follow pi's project trust: the plugin does not save project workflows where pi does not trust the directory. Updates and installs download from the Pi Rust releases, the extension marketplace, npm, or Git, as `pi` does. The plugin sends nothing anywhere else.

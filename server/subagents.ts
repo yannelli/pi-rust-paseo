@@ -7,6 +7,7 @@ import path from "node:path";
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import type { SubagentRun, subagentControlRpc, subagentOutputRpc, subagentSteerRpc } from "../shared/subagents";
 import { listDir, readJson, readTail, writeAtomic } from "./fsutil";
+import { processAlive } from "./children";
 import { agentDir } from "./pi";
 
 const ID = /^[A-Za-z0-9_.-]+$/;
@@ -64,13 +65,7 @@ function runDir(id: string): string {
 }
 
 function alive(pid: number | undefined): boolean {
-  if (!pid) return true;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
+  return !pid || processAlive(pid);
 }
 
 function tokens(usage: RawUsage | undefined): number {
