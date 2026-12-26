@@ -2,7 +2,9 @@
 // a child of the tool call that started it (Paseo 0.22 or later; older hosts run it without them).
 import type { AcpToolCallSnapshot, AcpTransformer } from "@getpaseo/plugin/server/acp";
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
-import type { ProviderRegistration } from "@getpaseo/plugin/server/provider";
+import type { ProviderLaunch, ProviderRegistration } from "@getpaseo/plugin/server/provider";
+import path from "node:path";
+import { expandHome } from "./pi";
 import { RunObserver, toolName } from "./run-observer";
 import { runsRoot } from "./subagents";
 
@@ -27,21 +29,47 @@ export function subagentRow(toolCall: AcpToolCallSnapshot): AcpToolCallSnapshot 
   return { ...toolCall, detail: { type: "sub_agent", ...(subAgentType ? { subAgentType } : {}), ...(description ? { description } : {}), log: "" } };
 }
 
+/** The runs folder of the pi a session runs: its `--agent-dir`, its `PI_CODING_AGENT_DIR`, or the plugin's. */
+export function sessionRunsRoot(launch: ProviderLaunch | undefined): string {
+  const args = launch?.args ?? [];
+  const at = args.indexOf("--agent-dir");
+  const dir = (at >= 0 ? args[at + 1] : undefined) ?? launch?.env.PI_CODING_AGENT_DIR;
+  return dir ? path.join(path.resolve(expandHome(dir)), "ext", "subagents", "runs") : runsRoot();
+}
+
 export const subagentTransformer: AcpTransformer = {
   toolCall: (toolCall) => subagentRow(toolCall),
-  createSessionObserver: (context) => new RunObserver(context, { root: runsRoot() }),
+  createSessionObserver: (context) => new RunObserver(context, { root: sessionRunsRoot(context.launch) }),
 };
 
-export function piRustProvider(pi: string, agentDir: string | null): ProviderRegistration {
-  return runAcpProvider({
+export interface PiLaunchSettings {
+  /** The plugin's pi binary setting; empty keeps the daemon's resolved command. */
+  pi: string | null;
+  agentDir: string | null;
+}
+
+/** The daemon's launch with the plugin's pi binary and agent directory, read for each session. */
+export function piLaunch(launch: ProviderLaunch, settings: PiLaunchSettings): ProviderLaunch {
+  const args = [...launch.args];
+  if (settings.agentDir && !args.includes("--agent-dir")) args.push("--agent-dir", settings.agentDir);
+  return { ...launch, command: settings.pi ?? launch.command, args };
+}
+
+export function piRustProvider(settings: () => PiLaunchSettings): ProviderRegistration {
+  const registration = runAcpProvider({
     id: PROVIDER_ID,
     label: "Pi Rust",
     description: "Pi Rust in ACP mode. Subagent and workflow runs show as children of their tool calls.",
-    command: [pi, "--mode", "acp", ...(agentDir ? ["--agent-dir", agentDir] : [])],
+    // The daemon finds `pi` on PATH and in the user's bin folders; the provider's command setting overrides it.
+    command: ["pi", "--mode", "acp"],
     acpOptions: {
       // pi sends the whole history before it answers session/load.
       loadReplayEndsAtResponse: () => true,
     },
     transformers: [subagentTransformer],
   });
+  return {
+    ...registration,
+    connect: (request) => registration.connect(request.launch ? { ...request, launch: piLaunch(request.launch, settings()) } : request),
+  };
 }

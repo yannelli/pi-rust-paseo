@@ -9,7 +9,7 @@ import type { AcpSessionObserverEvent, AcpToolCallSnapshot } from "@getpaseo/plu
 import { runAcpProvider } from "@getpaseo/plugin/server/acp";
 import type { ProviderEvent } from "@getpaseo/plugin/server/provider";
 import { childDescription, childOf, sessionTree, type ChildRun } from "../server/children";
-import { subagentRow, subagentTransformer } from "../server/provider";
+import { piLaunch, sessionRunsRoot, subagentRow, subagentTransformer } from "../server/provider";
 import { RunObserver, childSessionId } from "../server/run-observer";
 import { MAX_CHILD_ITEMS, TranscriptFollower, TranscriptMapper } from "../server/transcript";
 
@@ -172,6 +172,16 @@ test("subagent and workflow calls show as subagent rows; other actions keep thei
   assert.deepEqual(subagentRow(snapshot({ input: { action: "resume", id: "sa1", message: "More" } })).detail, { type: "sub_agent", description: "More", log: "" });
   assert.equal(subagentRow(snapshot({ input: { action: "status" } })).detail, undefined);
   assert.equal(subagentRow(snapshot({ title: "bash", input: { command: "ls" } })).detail, undefined);
+});
+
+test("the plugin's pi binary and agent directory replace the daemon's launch", () => {
+  const launch = { command: "/usr/local/bin/pi", args: ["--mode", "acp"], env: { A: "1" } };
+  assert.deepEqual(piLaunch(launch, { pi: null, agentDir: null }), launch);
+  assert.deepEqual(piLaunch(launch, { pi: "/opt/pi", agentDir: "/data/agent" }), { command: "/opt/pi", args: ["--mode", "acp", "--agent-dir", "/data/agent"], env: { A: "1" } });
+  const overridden = { ...launch, args: ["--mode", "acp", "--agent-dir", "/mine"] };
+  assert.deepEqual(piLaunch(overridden, { pi: null, agentDir: "/data/agent" }).args, overridden.args, "a provider override keeps its own directory");
+  assert.equal(sessionRunsRoot(overridden), "/mine/ext/subagents/runs");
+  assert.equal(sessionRunsRoot({ ...launch, env: { PI_CODING_AGENT_DIR: "/env/agent" } }), "/env/agent/ext/subagents/runs", "an agent's env names its pi directory");
 });
 
 // A fake `pi --mode acp`: on a prompt it starts a `subagent` call, waits for the test to write the
