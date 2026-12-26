@@ -313,14 +313,15 @@ export async function loadCatalog(cwd: string, refresh = false): Promise<Catalog
   return catalog;
 }
 
-const BUILTIN_SUBAGENTS = ["explore", "build", "advisor"];
+const BUILTIN_SUBAGENTS = ["explore", "build", "advisor", "general-purpose"];
 const BUILTIN_TOOLS = ["read", "bash", "edit", "write", "grep", "find", "ls"];
 
-/** Built-in subagent types and the custom agent files of the subagents extension. */
+/** Built-in subagent types and the agent files the subagents extension loads: its own folders and
+ * the shared `agents` folders other pi subagent extensions use. */
 export async function subagentTypes(cwd?: string): Promise<string[]> {
   const names = [...BUILTIN_SUBAGENTS];
-  const dirs = [path.join(agentDir(), "ext", "subagents", "agents")];
-  if (cwd && projectTrusted(cwd)) dirs.push(path.join(projectDir(cwd), "ext", "subagents", "agents"));
+  const dirs = [path.join(agentDir(), "agents"), path.join(agentDir(), "ext", "subagents", "agents")];
+  if (cwd && projectTrusted(cwd)) dirs.push(path.join(projectDir(cwd), "agents"), path.join(projectDir(cwd), "ext", "subagents", "agents"));
   for (const dir of dirs) {
     for (const file of await listDir(dir)) {
       const name = file.endsWith(".md") ? file.slice(0, -3) : null;

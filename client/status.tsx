@@ -24,6 +24,7 @@ import { openManager, openPluginSettings, openRun } from "./host";
 import { poll, useRpcMutation, useRpcQuery } from "./queries";
 import { ApprovalButtons, useNow } from "./runs";
 import { TodoTree } from "./todo-tree";
+import { Subagents } from "./subagents";
 import {
   Badge,
   BrandMark,
@@ -55,7 +56,7 @@ export function StatusPill({ agentId, openPopover }: PluginComposerPillItemProps
   if (summary) {
     if (summary.runs.approvals) icon = "Hand";
     else if (summary.tasks.failed) icon = "CircleAlert";
-    else if (summary.tasks.running || summary.runs.active || summary.goal?.status === "active") icon = "Activity";
+    else if (summary.tasks.running || summary.runs.active || summary.subagents.active || summary.goal?.status === "active") icon = "Activity";
   }
   return <ComposerPill icon={icon} label={label} title={label === "Pi Rust" ? label : `Pi Rust: ${label}`} onPress={() => openPopover(StatusPopover)} />;
 }
@@ -105,7 +106,7 @@ function AgentStatus({ agentId, workspaceId, close }: PluginComposerPillPopoverP
   const data = status.data;
   const sessionId = data?.agent.sessionId;
   const approvals = (data?.runs ?? []).filter((run) => isActive(run.status) && !run.stale && run.approval);
-  const empty = data && !data.todos && !data.tasks.length && !data.runs.length && !data.goals.length && !data.timers.length;
+  const empty = data && !data.todos && !data.tasks.length && !data.subagents.length && !data.runs.length && !data.goals.length && !data.timers.length;
   const now = useNow(Boolean(data && !empty));
   const open = (tab: "overview" | "runs") => {
     close();
@@ -144,6 +145,7 @@ function AgentStatus({ agentId, workspaceId, close }: PluginComposerPillPopoverP
           <QuickAction icon="Settings" label="Settings" onPress={() => { close(); openPluginSettings(); }} />
         </Row>
         {data?.todos ? <TodoTree key={data.todos.epoch} agentId={agentId} board={data.todos} /> : null}
+        {data && data.subagents.length > 0 && sessionId ? <Subagents runs={data.subagents} sessionId={sessionId} now={now} /> : null}
         {data && data.tasks.length > 0 && sessionId ? <Tasks tasks={data.tasks} sessionId={sessionId} now={now} /> : null}
         {data && data.runs.length > 0 ? <Runs runs={data.runs} now={now} close={close} /> : null}
         {data && data.goals.length > 0 ? <Goals goals={data.goals} now={now} /> : null}

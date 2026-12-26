@@ -2,6 +2,7 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 import { RunSummarySchema } from "./runs";
+import { SubagentRunSchema } from "./subagents";
 
 export function isPiProvider(provider: string | null | undefined): boolean {
   const base = provider?.split("/", 1)[0];
@@ -98,6 +99,8 @@ export const AgentStatusSummarySchema = z.object({
   timers: z.number(),
   goal: z.object({ status: z.string(), done: z.number(), total: z.number() }).nullable(),
   runs: z.object({ active: z.number(), approvals: z.number() }),
+  /** Runs of the subagents extension that the agent started. */
+  subagents: z.object({ active: z.number(), failed: z.number() }),
 });
 export type AgentStatusSummary = z.infer<typeof AgentStatusSummarySchema>;
 
@@ -117,6 +120,7 @@ export const agentStatusRpc = defineRpc({
     timers: z.array(TimerSchema),
     goals: z.array(GoalSchema),
     runs: z.array(RunSummarySchema),
+    subagents: z.array(SubagentRunSchema),
   }),
 });
 
@@ -148,6 +152,7 @@ export function pillLabel(summary: AgentStatusSummary): string {
   const parts: string[] = [];
   if (summary.runs.approvals > 0) parts.push(summary.runs.approvals === 1 ? "Approve" : `Approve ${summary.runs.approvals}`);
   if (summary.todos?.total) parts.push(`todos ${summary.todos.done}/${summary.todos.total}`);
+  if (summary.subagents.active > 0) parts.push(`${summary.subagents.active} agent${summary.subagents.active === 1 ? "" : "s"}`);
   if (summary.tasks.running > 0) parts.push(`${summary.tasks.running} bg`);
   if (summary.runs.active > 0) parts.push(`${summary.runs.active} run${summary.runs.active === 1 ? "" : "s"}`);
   if (summary.goal && summary.goal.status !== "complete") parts.push(summary.goal.total ? `goal ${summary.goal.done}/${summary.goal.total}` : "goal");
@@ -164,6 +169,7 @@ export function pillVisible(summary: AgentStatusSummary): boolean {
     summary.runs.approvals > 0 ||
     summary.tasks.running > 0 ||
     summary.tasks.failed > 0 ||
+    summary.subagents.active > 0 ||
     summary.timers > 0 ||
     (summary.goal !== null && summary.goal.status !== "complete")
   );
