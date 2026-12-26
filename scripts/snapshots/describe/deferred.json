@@ -1,7 +1,7 @@
 {
  "describeVersion": 1,
  "name": "deferred",
- "sdkVersion": "0.5.39",
+ "sdkVersion": "0.5.40",
  "protocolVersion": 1,
  "commands": [
   {

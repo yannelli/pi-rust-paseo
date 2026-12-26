@@ -485,7 +485,7 @@ process.stdin.on("end", () => process.exit(0));
     write(path.join(packageDir(name), "package.json"), { name: `@pi-rust-extensions/${name}`, version: "0.5.41", pi: { native: [{ command: fakePi, args: [name] }] }, piMarketplace: { name, tag: "v0.5.41" } });
   }
   if (!fresh) {
-    write(path.join(agentDir, "ext", "subagents.json"), { maxParallel: 6, widget: true, extraArgs: ["--no-skills"], piBin: "pi" });
+    write(path.join(agentDir, "ext", "subagents.json"), { maxForeground: 6, widget: "all", mentions: "direct", extraArgs: ["--no-skills"], piBin: "pi" });
     write(path.join(agentDir, "ext", "deferred", "sessions", `${SESSION}.json`), {
       version: 1,
       sessionId: SESSION,
