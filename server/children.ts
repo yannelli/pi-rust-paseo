@@ -111,5 +111,7 @@ export function childDescription(run: ChildRun): string {
   const task = run.task.trim();
   const line = task.split("\n", 1)[0] ?? "";
   const short = line.length > 200 ? `${line.slice(0, 199)}…` : line;
-  return run.workflowName ? `${run.workflowName}: ${short}` : short;
+  if (!run.workflowName) return short;
+  // The extension names an unsaved script "inline".
+  return `${run.workflowName === "inline" ? "workflow" : run.workflowName}: ${short}`;
 }

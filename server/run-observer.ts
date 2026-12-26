@@ -9,6 +9,8 @@ import { TranscriptFollower } from "./transcript";
 
 const ACTIVE_TICK_MS = 1000;
 const IDLE_TICK_MS = 3000;
+/** The extension writes state files twice a second, so a short run can appear after its call. */
+const SETTLE_MS = 10_000;
 const SUBAGENT_TOOLS = new Set(["subagent", "subagent_workflow"]);
 
 /** pi's ACP mode names the tool in the call's title. */
@@ -71,6 +73,7 @@ export class RunObserver implements AcpSessionObserver {
   private ticking: Promise<void> | null = null;
   private closed = false;
   private readonly runningTools = new Set<string>();
+  private settleUntil = 0;
 
   constructor(
     private readonly context: Pick<AcpSessionObserverContext, "sessionId" | "nativeSessionId" | "cwd" | "history" | "emit">,
@@ -83,11 +86,13 @@ export class RunObserver implements AcpSessionObserver {
     if (!SUBAGENT_TOOLS.has(toolName(toolCall))) return;
     if (toolCall.status === "in_progress" || toolCall.status === "pending") this.runningTools.add(toolCall.id);
     else this.runningTools.delete(toolCall.id);
+    this.settleUntil = Date.now() + SETTLE_MS;
     void this.tick();
   }
 
   onTurnEnd(): void {
     this.runningTools.clear();
+    this.settleUntil = Date.now() + SETTLE_MS;
     void this.tick();
   }
 
@@ -123,7 +128,7 @@ export class RunObserver implements AcpSessionObserver {
 
   private schedule(): void {
     if (this.closed) return;
-    const active = this.runningTools.size > 0 || [...this.opened.values()].some((entry) => !entry.ended);
+    const active = this.runningTools.size > 0 || Date.now() < this.settleUntil || [...this.opened.values()].some((entry) => !entry.ended);
     const delay = active ? (this.options.activeTickMs ?? ACTIVE_TICK_MS) : (this.options.idleTickMs ?? IDLE_TICK_MS);
     this.timer = setTimeout(() => {
       void this.tick().finally(() => this.schedule());

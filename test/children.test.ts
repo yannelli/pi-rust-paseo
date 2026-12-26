@@ -50,6 +50,7 @@ test("a session's runs include nested runs, parents first, and leave other sessi
   assert.equal(childOf({ v: 2, id: "x", owner: "s", agent: "a" }), null, "only version 1 state files");
   assert.equal(childOf({ v: 1, id: "../x", owner: "s", agent: "a" }), null, "run ids are plain names");
   assert.equal(childDescription({ ...run("w", "s", 0), task: "Review the diff\nmore", workflowName: "review" }), "review: Review the diff");
+  assert.equal(childDescription({ ...run("w", "s", 0), task: "Check", workflowName: "inline" }), "workflow: Check", "an unsaved script");
 });
 
 test("pi transcript lines become user, assistant, reasoning, and tool rows", () => {
