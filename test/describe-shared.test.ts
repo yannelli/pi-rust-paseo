@@ -90,6 +90,9 @@ test("usage from the deferred command description", () => {
   assert.deepEqual(set.options, [{ name: "--project", group: "group0" }, { name: "--repo", value: { name: "owner/name", type: "string", required: false }, group: "group0" }]);
   assert.equal(usage.subcommands![0].options, undefined);
   assert.equal(usageFromHint("Shows the board"), null);
+  // A prompt template's `[focus]` is free text, not a subcommand named focus.
+  for (const hint of ["[focus]", "[args]", "Review the staged changes [focus]", "<path>"]) assert.equal(usageFromHint(hint), null, hint);
+  assert.deepEqual(usageFromHint("[status|reload]")?.subcommands?.map((sub) => sub.name), ["status", "reload"]);
 });
 
 const README = `# demo

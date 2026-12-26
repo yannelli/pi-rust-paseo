@@ -1,5 +1,5 @@
 // What pi sessions in this workspace keep out of the prompt right now, from the state files the
-// deferred extension writes after each prompt (deferred 0.5.40 and newer).
+// deferred extension writes after each prompt (deferred 0.5.41 and newer).
 import { useState } from "react";
 import { View } from "react-native";
 import { DEFERRED_KINDS, deferredLiveRpc, type LiveItem, type LiveSession } from "../shared/deferred";
@@ -23,7 +23,7 @@ export function LiveView({ cwd }: { cwd: string }) {
       {live.error ? <ErrorBox error={live.error} /> : null}
       {live.data && !sessions.length ? (
         <Card>
-          <Empty icon="Radio" title="No session state yet" body="deferred writes it after each prompt, from version 0.5.40. Start a pi session in this workspace, or update deferred." />
+          <Empty icon="Radio" title="No session state yet" body="deferred writes it after each prompt, from version 0.5.41. Start a pi session in this workspace, or update deferred." />
         </Card>
       ) : null}
       {sessions.length > 1 ? (

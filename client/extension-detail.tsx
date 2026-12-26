@@ -115,7 +115,7 @@ export function ExtensionDetail({
       {described.data ? <ExtensionSettings ext={ref} described={described.data} collapsed={hasManager} /> : null}
       <Commands ext={ext} cwd={cwd} usages={usages} />
       {described.data ? <Adds described={described.data} /> : null}
-      {described.data && !described.data.settings.length ? <ConfigFiles name={marketplace ?? ext.name} cwd={cwd} /> : null}
+      {described.error || (described.data && !described.data.settings.length) ? <ConfigFiles name={marketplace ?? ext.name} cwd={cwd} /> : null}
     </Stack>
   );
 }

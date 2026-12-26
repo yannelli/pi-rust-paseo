@@ -1,7 +1,7 @@
 {
  "describeVersion": 1,
  "name": "todo",
- "sdkVersion": "0.5.38",
+ "sdkVersion": "0.5.39",
  "protocolVersion": 1,
  "commands": [
   {

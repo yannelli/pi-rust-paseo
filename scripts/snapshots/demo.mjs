@@ -453,7 +453,7 @@ export function setup({ fresh = false } = {}) {
   }, 2000);
 
   // A pi for the RPC probes: it lists no commands and runs nothing else. As the native program of
-  // the demo packages it prints their --describe output, captured from pi-rust-ext 0.5.40.
+  // the demo packages it prints their --describe output, captured from pi-rust-ext 0.5.41.
   const fakePi = path.join(root, "bin", "pi");
   const described = fresh ? [] : fs.readdirSync(new URL("./describe/", import.meta.url)).map((file) => file.replace(/\.json$/, ""));
   const packageDir = (name) => path.join(agentDir, "marketplace", "packages", name);
@@ -482,7 +482,7 @@ process.stdin.on("end", () => process.exit(0));
   fs.chmodSync(fakePi, 0o755);
 
   for (const name of described) {
-    write(path.join(packageDir(name), "package.json"), { name: `@pi-rust-extensions/${name}`, version: "0.5.40", pi: { native: [{ command: fakePi, args: [name] }] }, piMarketplace: { name, tag: "v0.5.40" } });
+    write(path.join(packageDir(name), "package.json"), { name: `@pi-rust-extensions/${name}`, version: "0.5.41", pi: { native: [{ command: fakePi, args: [name] }] }, piMarketplace: { name, tag: "v0.5.41" } });
   }
   if (!fresh) {
     write(path.join(agentDir, "ext", "subagents.json"), { maxParallel: 6, widget: true, extraArgs: ["--no-skills"], piBin: "pi" });

@@ -68,6 +68,7 @@ function ArgField({ arg, value, onChange, suggestions }: { arg: Arg; value: stri
 export function CommandBuilder({
   name,
   usage,
+  placeholder,
   cwd,
   runLabel,
   runIcon,
@@ -76,6 +77,8 @@ export function CommandBuilder({
 }: {
   name: string;
   usage: Usage | null;
+  /** The command's argument hint, for the text field. */
+  placeholder?: string;
   cwd?: string;
   runLabel: string;
   runIcon: string;
@@ -164,7 +167,7 @@ export function CommandBuilder({
           </Row>
         </>
       ) : (
-        <Field value={typed ?? ""} onChangeText={setTyped} placeholder="arguments" mono onSubmit={() => !busy && onRun((typed ?? "").trim())} />
+        <Field value={typed ?? ""} onChangeText={setTyped} placeholder={placeholder || "arguments"} mono onSubmit={() => !busy && onRun((typed ?? "").trim())} />
       )}
       <View style={{ borderRadius: 7, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: theme.colors.surface0, borderWidth: 1, borderColor: theme.colors.border }}>
         <Txt size="sm" mono selectable>

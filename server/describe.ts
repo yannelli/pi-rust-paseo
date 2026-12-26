@@ -196,7 +196,12 @@ async function inferred(name: string, cwd: string | undefined, dir: string | nul
 const NO_DESCRIBE = "does not describe its settings and commands. Update it for full settings forms and command menus; until then the plugin infers them.";
 
 export async function describeExtension({ reference, name, cwd, refresh }: Input): Promise<Output> {
-  const native = await nativeProgram(reference, cwd);
+  let native: NativeProgram | null;
+  try {
+    native = await nativeProgram(reference, cwd);
+  } catch (error) {
+    return inferred(name, cwd, null, `Could not find its program: ${(error as Error).message}`);
+  }
   if (!native) {
     const builtin = reference.startsWith("builtin:");
     return inferred(name, cwd, null, builtin ? "Built into pi; it has no settings file of its own." : "Only native extensions describe themselves; the plugin infers the rest.");

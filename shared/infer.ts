@@ -120,7 +120,9 @@ function subFrom(text: string, description?: string): Subcommand | null {
 
 /**
  * Subcommands and options from a command description or argument hint, such as
- * `[status|reload|set <kind> <pattern>] [--project|--repo <owner/name>]`. Null when it names none.
+ * `[status|reload|set <kind> <pattern>] [--project|--repo <owner/name>]`. Only a group of
+ * alternatives names subcommands: `[focus]` is a free argument, as prompt templates use it.
+ * Null when it names none.
  */
 export function usageFromHint(hint: string): Usage | null {
   const groups = [...hint.matchAll(/\[([^[\]]*(?:\[[^[\]]*\][^[\]]*)*)\]/g)].map((match) => match[1]);
@@ -136,6 +138,7 @@ export function usageFromHint(hint: string): Usage | null {
       }
       continue;
     }
+    if (parts.length < 2) continue;
     for (const part of parts) {
       const sub = subFrom(part);
       if (sub && !subcommands.some((known) => known.name === sub.name)) subcommands.push(sub);

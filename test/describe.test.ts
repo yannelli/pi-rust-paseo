@@ -199,3 +199,19 @@ test("secrets reach the app masked and stay when saved back", async () => {
   await writeExtensionSettings({ ...ref, scope: "global", value: { token: SECRET_MASK, region: "us" }, version: read.files[0].version });
   assert.deepEqual(JSON.parse(readFileSync(saved.path, "utf8")), { token: "sk-123", region: "us" });
 });
+
+test("a failing pi list falls back to inference instead of failing the page", async () => {
+  forgetDescriptions();
+  const broken = path.join(root, "broken-pi");
+  writeFileSync(broken, "#!/bin/sh\necho 'no settings' >&2\nexit 3\n");
+  chmodSync(broken, 0o755);
+  applySettings({ ...pluginSettings.schema.parse({}), agentDir, piPath: broken });
+  try {
+    const out = await describeExtension({ ...demo });
+    assert.equal(out.source, "inferred");
+    assert.match(out.note!, /^Could not find its program: no settings/);
+  } finally {
+    applySettings({ ...pluginSettings.schema.parse({}), agentDir, piPath: path.join(root, "pi") });
+    forgetDescriptions();
+  }
+});

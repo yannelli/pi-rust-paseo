@@ -157,7 +157,7 @@ export const deferredEditRpc = defineRpc({
 const LiveItemSchema = z.object({ kind: z.enum(DEFERRED_KINDS), name: z.string(), mode: z.string().optional(), tokens: z.number() });
 export type LiveItem = z.infer<typeof LiveItemSchema>;
 
-/** `<agentDir>/ext/deferred/sessions/<id>.json`, written by deferred 0.5.40 and newer (its README, Session state). */
+/** `<agentDir>/ext/deferred/sessions/<id>.json`, written by deferred 0.5.41 and newer (its README, Session state). */
 export const LiveSessionSchema = z.object({
   version: z.number(),
   sessionId: z.string(),

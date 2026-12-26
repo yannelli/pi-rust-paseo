@@ -271,6 +271,7 @@ function ExtensionControls({ cwd, commands, action, manage, back, refresh }: {
             {expanded ? (
               <ChatCommand
                 name={name}
+                argumentHint={argumentHint}
                 hint={argumentHint || description}
                 reference={references.get(name) ?? null}
                 cwd={cwd}
@@ -286,7 +287,7 @@ function ExtensionControls({ cwd, commands, action, manage, back, refresh }: {
 }
 
 /** The menu of one session command, from its extension's description or its argument hint. */
-function ChatCommand({ name, hint, reference, cwd, busy, onRun }: { name: string; hint: string; reference: string | null; cwd: string; busy: boolean; onRun: (args: string) => void }) {
+function ChatCommand({ name, argumentHint, hint, reference, cwd, busy, onRun }: { name: string; argumentHint: string; hint: string; reference: string | null; cwd: string; busy: boolean; onRun: (args: string) => void }) {
   const native = Boolean(reference?.startsWith("native:"));
   const described = useRpcQuery(
     extensionDescribeRpc,
@@ -295,5 +296,5 @@ function ChatCommand({ name, hint, reference, cwd, busy, onRun }: { name: string
   );
   if (native && described.isLoading) return <Txt size="sm" tone="muted">Loading the command menu…</Txt>;
   const usage = described.data?.commands.find((command) => command.name === name)?.usage ?? usageFromHint(hint);
-  return <CommandBuilder name={name} usage={usage} cwd={cwd} runLabel="Run in chat" runIcon="Send" busy={busy} onRun={onRun} />;
+  return <CommandBuilder name={name} usage={usage} placeholder={argumentHint || "Command arguments"} cwd={cwd} runLabel="Run in chat" runIcon="Send" busy={busy} onRun={onRun} />;
 }

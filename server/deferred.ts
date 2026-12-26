@@ -161,7 +161,8 @@ function applyEdit(doc: Block, edit: DeferredEdit, repo: string | null): void {
   else rules[edit.pattern] = edit.mode;
   if (Object.keys(rules).length) block[edit.kind] = rules;
   else delete block[edit.kind];
-  if (doc.repos) {
+  // Only a repo edit tidies `repos`, as `/deferred set --repo` does; other edits leave it alone.
+  if (edit.scope === "repo" && doc.repos) {
     for (const [key, value] of Object.entries(doc.repos)) if (Object.keys(asBlock(value)).length === 0) delete doc.repos[key];
     if (Object.keys(doc.repos).length === 0) delete doc.repos;
   }

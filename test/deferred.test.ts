@@ -117,3 +117,11 @@ test("live state lists sessions of the workspace, newest first, and skips broken
   const all = await deferredLive({});
   assert.deepEqual(all.sessions.map((s) => s.sessionId), ["c", "b", "a"]);
 });
+
+test("edits outside repos leave an empty repo block alone", async () => {
+  writeFileSync(path.join(agentDir, "settings.json"), JSON.stringify({ deferred: { tools: { a: "on" }, repos: { "x/y": {} } } }));
+  await deferredEdit({ edits: [{ scope: "global", origin: "settings", kind: "tools", pattern: "a", mode: "off" }] });
+  assert.deepEqual(read(path.join(agentDir, "settings.json")), { deferred: { tools: { a: "off" }, repos: { "x/y": {} } } });
+  await deferredEdit({ cwd: project, edits: [{ scope: "repo", origin: "settings", kind: "tools", pattern: "b", mode: null }] });
+  assert.deepEqual(read(path.join(agentDir, "settings.json")), { deferred: { tools: { a: "off" } } });
+});
