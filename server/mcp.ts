@@ -2,7 +2,6 @@
 // reads the value from (crates/pi-mcp/src/config/files.rs), adds, removes, and OAuth sign-ins.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
@@ -21,6 +20,7 @@ import {
 import { prettyJson, readText, writeAtomic } from "./fsutil";
 import { agentDir, piCommand, piEnv, piJson, requirePi, stripAnsi } from "./pi";
 import { savedTrust } from "./trust";
+import { projectFile } from "./where";
 
 type Raw = Record<string, unknown>;
 
@@ -35,33 +35,9 @@ export function globalMcpConfig(): string {
   return path.join(agentDir(), "mcp.json");
 }
 
-/** The main checkout's directory for `cwd` in a linked git worktree, as pi finds it. */
-function mainCheckoutDir(cwd: string): string | null {
-  let root = path.resolve(cwd);
-  while (!existsSync(path.join(root, ".git"))) {
-    const parent = path.dirname(root);
-    if (parent === root) return null;
-    root = parent;
-  }
-  try {
-    const text = readFileSync(path.join(root, ".git"), "utf8").trim();
-    if (!text.startsWith("gitdir:")) return null;
-    const gitDir = path.resolve(root, text.slice("gitdir:".length).trim());
-    const common = realpathSync(path.resolve(gitDir, readFileSync(path.join(gitDir, "commondir"), "utf8").trim()));
-    if (path.basename(common) !== ".git") return null;
-    return path.join(path.dirname(common), path.relative(root, path.resolve(cwd)));
-  } catch {
-    return null;
-  }
-}
-
 /** `<cwd>/.pi/mcp.json`, or in a linked worktree without one, the main checkout's when it exists. */
 export function projectMcpConfig(cwd: string): string {
-  const local = path.join(cwd, ".pi", "mcp.json");
-  if (existsSync(local)) return local;
-  const main = mainCheckoutDir(cwd);
-  const shared = main ? path.join(main, ".pi", "mcp.json") : null;
-  return shared && existsSync(shared) ? shared : local;
+  return projectFile(cwd, "mcp.json");
 }
 
 /** pi's `mcp` commands read the project file only when a saved decision trusts the workspace. */

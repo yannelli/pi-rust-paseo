@@ -1,6 +1,7 @@
 // Facts about a directory that decide where pi reads project files: its git checkout, whether
 // it is a linked worktree and of which main checkout, and whether pi trusts it.
 import { execFile } from "node:child_process";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { PaseoApi } from "./paseo";
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
@@ -9,7 +10,36 @@ import { exists } from "./fsutil";
 import { projectDir } from "./pi";
 import { projectTrusted } from "./trust";
 
-function git(cwd: string, args: string[]): Promise<string | null> {
+/** The main checkout's directory for `cwd` in a linked git worktree, as pi finds it. */
+export function mainCheckoutDir(cwd: string): string | null {
+  let root = path.resolve(cwd);
+  while (!existsSync(path.join(root, ".git"))) {
+    const parent = path.dirname(root);
+    if (parent === root) return null;
+    root = parent;
+  }
+  try {
+    const text = readFileSync(path.join(root, ".git"), "utf8").trim();
+    if (!text.startsWith("gitdir:")) return null;
+    const gitDir = path.resolve(root, text.slice("gitdir:".length).trim());
+    const common = realpathSync(path.resolve(gitDir, readFileSync(path.join(gitDir, "commondir"), "utf8").trim()));
+    if (path.basename(common) !== ".git") return null;
+    return path.join(path.dirname(common), path.relative(root, path.resolve(cwd)));
+  } catch {
+    return null;
+  }
+}
+/** `<cwd>/.pi/<rel>`, or in a linked worktree without it, the main checkout's copy when that exists (`paths::project_path` of the SDK). */
+export function projectFile(cwd: string, rel: string): string {
+  const local = path.join(projectDir(cwd), rel);
+  if (existsSync(local)) return local;
+  const main = mainCheckoutDir(cwd);
+  const shared = main ? path.join(projectDir(main), rel) : null;
+  return shared && existsSync(shared) ? shared : local;
+}
+
+function git(cwd: string
+, args: string[]): Promise<string | null> {
   return new Promise((resolve) => {
     execFile("git", ["-C", cwd, ...args], { timeout: 5000, encoding: "utf8" }, (error, stdout) => {
       resolve(error ? null : stdout.trim());
