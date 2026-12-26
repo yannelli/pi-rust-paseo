@@ -1232,7 +1232,7 @@ function Editor({ cwd, target, onClose, onSaved, onRun }: EditorProps) {
     return {
       skills: catalog.data?.skills ?? [],
       mcpServers: catalog.data?.mcpServers ?? [],
-      subagents: catalog.data?.subagents ?? ["explore", "build", "advisor"],
+      subagents: catalog.data?.subagents ?? ["explore", "build", "advisor", "general-purpose"],
       tools: catalog.data?.tools ?? ["read", "bash", "edit", "write", "grep", "find", "ls"],
       models: [...models],
     };

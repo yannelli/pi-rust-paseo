@@ -4,7 +4,8 @@ import { pluginSettings } from "./shared/contracts";
 import { stopCommandSessions } from "./server/extensions";
 import { registerHandlers } from "./server/handlers";
 import { stopLogins } from "./server/mcp";
-import { applySettings } from "./server/pi";
+import { agentDir, applySettings, currentSettings, piBinary } from "./server/pi";
+import { piRustProvider } from "./server/provider";
 import { releaseRuns, startWatcher } from "./server/runs";
 import { toolsForAgent } from "./server/tools";
 
@@ -21,6 +22,14 @@ export default function contribute(server: PluginServerContext) {
   void settings.read().then((state) => {
     if (state.status === "ready") applySettings(state.values);
   });
+
+  // Read when each session starts, so a changed setting applies to the next agent.
+  server.registerProvider(
+    piRustProvider(() => ({
+      pi: currentSettings().piPath.trim() ? piBinary() : null,
+      agentDir: currentSettings().agentDir.trim() ? agentDir() : null,
+    })),
+  );
 
   registerHandlers(server, remember);
 

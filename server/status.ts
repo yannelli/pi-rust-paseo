@@ -26,6 +26,7 @@ import { exists, listDir, readJson, readTail, readText, writeAtomic, prettyJson 
 import { agentDir } from "./pi";
 import { allRuns } from "./runs";
 import { applyTodoEdit, readTodos, todoBinary } from "./todo-tree";
+import { isLive, readSubagentRuns } from "./subagents";
 
 interface AgentInfo {
   id: string;
@@ -364,10 +365,11 @@ async function readSummary(paseo: PaseoApi): Promise<{ agents: AgentStatusSummar
   const goalCache = new Map<string, Goal[]>();
   for (const agent of agents) {
     if (!agent.workspaceId) continue;
-    const [tasks, timers, todos] = await Promise.all([
+    const [tasks, timers, todos, subagents] = await Promise.all([
       agent.sessionId ? readTasks(agent.sessionId, starts) : [],
       agent.sessionId ? readTimers(agent.sessionId) : [],
       readTodos(agent.sessionId),
+      readSubagentRuns(agent.sessionId, now),
     ]);
     let goals: Goal[] = [];
     if (agent.isPi) {
@@ -389,6 +391,10 @@ async function readSummary(paseo: PaseoApi): Promise<{ agents: AgentStatusSummar
       timers: timers.length,
       goal: goal ? { status: goal.status, done: goal.tasksDone, total: goal.taskCount } : null,
       runs: { active: mine.length, approvals: mine.filter((run) => run.approval).length },
+      subagents: {
+        active: subagents.filter(isLive).length,
+        failed: subagents.filter((run) => run.status === "failed" || run.stale).length,
+      },
     });
   }
   return { agents: out };
@@ -410,5 +416,6 @@ export async function agentStatus({ agentId }: RpcInput<typeof agentStatusRpc>, 
     timers: agent.sessionId ? await readTimers(agent.sessionId) : [],
     goals: agent.isPi && (await exists(agent.cwd)) ? await readGoals(agent.cwd) : [],
     runs: [...active, ...recent],
+    subagents: await readSubagentRuns(agent.sessionId),
   };
 }

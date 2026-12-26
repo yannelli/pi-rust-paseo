@@ -167,10 +167,12 @@ export default function contribute(client: PluginClientContext) {
           }
           let runCwd = cwd;
           if (command.worktree) {
+            const { projectId, projectRootPath } = workspace;
+            if (!projectId || !projectRootPath) throw new Error("This workspace has no project, so Paseo cannot make a worktree for the run.");
             // A fresh Paseo worktree of this project; the workflow still comes from this workspace.
             const created = await createWorktree(context.paseo, {
-              projectId: workspace.projectId,
-              projectRoot: workspace.projectRootPath,
+              projectId,
+              projectRoot: projectRootPath,
               branchName: command.worktree.branch ?? undefined,
               title: `${found.name} run`,
             });
