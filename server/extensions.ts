@@ -161,8 +161,9 @@ function dialogFrom(record: Record<string, unknown>): CommandDialog {
  */
 function changed(session: CommandSession): void {
   clearTimeout(session.timer);
+  // A finished command keeps its result for the default idle time, whatever its dialogs' idle time.
   session.timer = session.outcome
-    ? setTimeout(() => commandSessions.delete(session.id), session.idleMs)
+    ? setTimeout(() => commandSessions.delete(session.id), DIALOG_IDLE_MS)
     : session.dialogs.length
       ? setTimeout(() => endSession(session, new Error(`Nobody answered /${session.command} in time, so it was stopped. Run it again.`)), session.idleMs)
       : setTimeout(() => endSession(session, new Error("pi did not answer in time")), COMMAND_WORK_MS);
