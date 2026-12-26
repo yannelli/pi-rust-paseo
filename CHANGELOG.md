@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org); the release workflow writes new entries from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [0.9.0] - 2026-12-26
+
+### Features
+
+- feat(deferred): edit rules in bulk and show live sessions (c7096d0)
+- feat(extensions): draw settings forms and command menus (0df5713)
+- feat(extensions): read extension descriptions and settings on the server (00448a9)
+
+### Fixes and performance
+
+- fix(extensions): keep a stopped command's error until it is read (2ba2ec5)
+- fix(extensions): keep free-text arguments and fall back when pi list fails (1978b46)
+
+Changes since v0.8.0.
+
 ## [0.8.0] - 2026-12-26
 
 ### Features
