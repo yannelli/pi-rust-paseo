@@ -1,0 +1,133 @@
+{
+ "describeVersion": 1,
+ "name": "subagents",
+ "sdkVersion": "0.5.38",
+ "protocolVersion": 1,
+ "commands": [
+  {
+   "name": "agents",
+   "description": "Manage subagents in one panel: edit every field, new, copy, rename, move, delete or reset, and runs (`/agents runs`, `/agents list`, `/agents <name>`)",
+   "completions": true,
+   "usage": {
+    "args": [
+     {
+      "name": "agent",
+      "description": "Open the form of this agent",
+      "type": "string",
+      "required": false,
+      "suggest": "subagent"
+     }
+    ],
+    "subcommands": [
+     {
+      "name": "runs",
+      "description": "Open the Runs tab",
+      "panel": true
+     },
+     {
+      "name": "list",
+      "description": "List the agents as text"
+     }
+    ],
+    "panel": true
+   }
+  }
+ ],
+ "tools": [
+  {
+   "name": "subagent",
+   "label": "Subagent",
+   "description": "Run tasks in child pi agents. They do not see this conversation, so state each task's paths, goals, and constraints. `tasks` run in parallel; `async: true` runs in the background and the result arrives as a message."
+  }
+ ],
+ "flags": [],
+ "shortcuts": [],
+ "settings": [
+  {
+   "id": "settings",
+   "title": "subagents.json",
+   "description": "Project keys win; piBin and extraArgs apply from the project file only in a trusted project.",
+   "location": {
+    "kind": "file",
+    "path": "ext/subagents.json"
+   },
+   "scopes": [
+    "global",
+    "project"
+   ],
+   "schema": {
+    "type": "object",
+    "properties": {
+     "asyncByDefault": {
+      "type": "boolean",
+      "title": "Background by default",
+      "description": "Run in the background when a call has no async.",
+      "default": false
+     },
+     "maxParallel": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Parallel children",
+      "description": "Children that run at the same time per call; 0 counts as 1.",
+      "default": 4
+     },
+     "maxTasks": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Tasks per call",
+      "description": "Tasks per call; 0 counts as 1.",
+      "default": 8
+     },
+     "maxRecentRuns": {
+      "type": "integer",
+      "minimum": 1,
+      "title": "Recent runs",
+      "description": "Finished runs kept for /agents runs and status; 0 counts as 1.",
+      "default": 20
+     },
+     "widget": {
+      "type": "boolean",
+      "title": "Runs widget",
+      "description": "Show the background runs widget.",
+      "default": true
+     },
+     "advertise": {
+      "type": "boolean",
+      "title": "Advertise agents",
+      "description": "Add the subagents system prompt section and context entries.",
+      "default": true
+     },
+     "piBin": {
+      "type": "string",
+      "title": "pi binary",
+      "description": "pi binary for children; else $PI_BIN, the parent pi, or pi on PATH.",
+      "x-suggest": "path",
+      "examples": [
+       "pi"
+      ]
+     },
+     "extraArgs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "title": "Extra child arguments",
+      "description": "Arguments added to each child's pi command line.",
+      "default": [],
+      "examples": [
+       [
+        "--no-skills"
+       ]
+      ]
+     },
+     "messaging": {
+      "type": "boolean",
+      "title": "Agent messaging",
+      "description": "The agent_message tool and mailbox delivery between agents.",
+      "default": true
+     }
+    }
+   }
+  }
+ ]
+}
