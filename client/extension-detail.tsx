@@ -1,26 +1,22 @@
-// One extension: its switch, description, docs, commands you can run from Paseo, config files,
-// and, for `deferred`, its rule manager.
-import { openExternalUrl, usePaseo, useRpc } from "@getpaseo/plugin/client";
+// One extension: its switch, description, docs, settings forms and command menus from its
+// description (or inferred), what it adds, raw config files, and, for `deferred`, its manager.
+import type { RpcOutput } from "@getpaseo/plugin";
+import { openExternalUrl } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { useMutation } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { useEffect, useState } from "react";
+import { View } from "react-native";
 import {
-  extensionCommandAnswerRpc,
-  extensionCommandStartRpc,
-  extensionCommandStopRpc,
-  extensionCommandsRpc,
   extensionConfigReadRpc,
   extensionConfigWriteRpc,
   extensionDocsUrl,
   extensionsInfoRpc,
-  overviewRpc,
-  type CommandStep,
-  type ExtensionCommand,
+  extensionsRunRpc,
   type ExtensionInfo,
 } from "../shared/contracts";
-import { CommandDialogModal } from "./command-dialog";
+import { extensionDescribeRpc, type Usage } from "../shared/describe";
 import { DeferredManager } from "./deferred";
+import { Commands } from "./ext-commands";
+import { ExtensionSettings } from "./ext-settings";
 import type { ManagerTab } from "./host";
 
 /** Extensions with a tab of their own. */
@@ -48,26 +44,7 @@ const MANAGED_BY_TAB: Record<string, { tab: ManagerTab; label: string; icon: str
   },
 };
 import { useRpcMutation, useRpcQuery } from "./queries";
-import {
-  Badge,
-  Button,
-  Card,
-  CodeBlock,
-  Empty,
-  ErrorBox,
-  Field,
-  IconButton,
-  Notice,
-  Row,
-  Section,
-  Spinner,
-  Stack,
-  Switch,
-  Txt,
-  shortPath,
-  tint,
-  useUi,
-} from "./ui";
+import { Badge, Button, Card, ErrorBox, Field, IconButton, Notice, Row, Section, Spinner, Stack, Switch, Txt, shortPath, tint, useUi } from "./ui";
 
 export function ExtensionDetail({
   ext,
@@ -88,6 +65,10 @@ export function ExtensionDetail({
   const { theme, compact } = useUi();
   const marketplace = ext.source.startsWith("marketplace:") ? ext.source.slice("marketplace:".length) : null;
   const info = useRpcQuery(extensionsInfoRpc, { name: marketplace ?? ext.name }, { enabled: Boolean(marketplace), staleTime: 300_000 });
+  const ref = { reference: ext.reference, source: ext.source, name: marketplace ?? ext.name, cwd: cwd || undefined };
+  const described = useRpcQuery(extensionDescribeRpc, ref, { staleTime: 60_000 });
+  const usages: Record<string, Usage | null> = Object.fromEntries((described.data?.commands ?? []).map((command) => [command.name, command.usage]));
+  const hasManager = ext.name === "deferred" || Boolean(manager);
   return (
     <Stack gap={24}>
       <Stack gap={12}>
@@ -129,161 +110,69 @@ export function ExtensionDetail({
           {manager.body}
         </Notice>
       ) : null}
-      <Commands ext={ext} cwd={cwd} />
-      <ConfigFiles name={marketplace ?? ext.name} cwd={cwd} />
+      {described.data?.note && !ext.builtin ? <InferredNotice note={described.data.note} source={marketplace ? ext.source : null} cwd={cwd} onUpdated={() => void described.refetch()} /> : null}
+      {described.error ? <ErrorBox error={described.error} title="Could not read what the extension offers" /> : null}
+      {described.data ? <ExtensionSettings ext={ref} described={described.data} collapsed={hasManager} /> : null}
+      <Commands ext={ext} cwd={cwd} usages={usages} />
+      {described.data ? <Adds described={described.data} /> : null}
+      {described.error || (described.data && !described.data.settings.length) ? <ConfigFiles name={marketplace ?? ext.name} cwd={cwd} /> : null}
     </Stack>
   );
 }
 
-function Commands({ ext, cwd }: { ext: ExtensionInfo; cwd: string }) {
-  const list = useRpcQuery(extensionCommandsRpc, { cwd: cwd || undefined, refresh: true }, { staleTime: 60_000, enabled: ext.enabled });
-  const commands = (list.data?.commands ?? []).filter((command) => command.extension === ext.reference);
-  const [open, setOpen] = useState<string | null>(null);
-  if (!ext.enabled) return null;
+type Described = RpcOutput<typeof extensionDescribeRpc>;
+
+/** Why the forms are inferred, with an update for marketplace extensions. */
+function InferredNotice({ note, source, cwd, onUpdated }: { note: string; source: string | null; cwd: string; onUpdated: () => void }) {
+  const update = useRpcMutation(extensionsRunRpc, {
+    invalidates: ["ext.describe", "ext.list", "ext.info"],
+    success: (result) => (result.ok ? "Updated. Running pi sessions use it after /reload." : null),
+    onSuccess: onUpdated,
+  });
+  const old = /does not describe/.test(note);
   return (
-    <Section
-      title="Commands"
-      description="Run the extension's slash commands here. Each runs in a temporary pi session in this workspace and asks its questions here. A command that starts an agent turn continues in a new pi agent."
-      right={<IconButton icon="RefreshCw" label="Refresh the commands" onPress={() => void list.refetch()} />}
-    >
-      {list.isLoading ? <Spinner label="Asking pi for its commands" /> : null}
-      {list.data?.error ? <ErrorBox error={list.data.error} /> : null}
-      {list.data && commands.length === 0 && !list.data.error ? (
-        <Card>
-          <Empty icon="SquareSlash" title="No commands" body="This extension adds tools or behavior, not slash commands." />
-        </Card>
-      ) : null}
-      {commands.length ? (
-        <Card padded={false} style={{ gap: 0 }}>
-          {commands.map((command, index) => (
-            <CommandRow key={command.name} command={command} cwd={cwd} first={index === 0} expanded={open === command.name} onToggle={() => setOpen(open === command.name ? null : command.name)} />
-          ))}
-        </Card>
-      ) : null}
-    </Section>
+    <Stack gap={6}>
+      <Notice
+        tone="muted"
+        title={old ? "Settings and menus are inferred" : undefined}
+        action={old && source ? <Button small variant="outline" icon="Download" label="Update" busy={update.isPending} onPress={() => update.mutate({ action: "update", target: source, scope: "global", cwd: cwd || undefined })} /> : undefined}
+      >
+        {note}
+      </Notice>
+      {update.data && !update.data.ok ? <ErrorBox error={update.data.output || "The update failed."} /> : null}
+    </Stack>
   );
 }
 
-function CommandRow({ command, cwd, first, expanded, onToggle }: { command: ExtensionCommand; cwd: string; first: boolean; expanded: boolean; onToggle: () => void }) {
+/** The tools, flags, and shortcuts the extension adds. */
+function Adds({ described }: { described: Described }) {
   const { theme } = useUi();
-  const [args, setArgs] = useState("");
-  const [ranArgs, setRanArgs] = useState("");
-  const [step, setStep] = useState<CommandStep | null>(null);
-  const start = useRpcMutation(extensionCommandStartRpc, { toastErrors: false, onSuccess: setStep });
-  const answer = useRpcMutation(extensionCommandAnswerRpc, { toastErrors: false, onSuccess: setStep });
-  const stop = useRpc(extensionCommandStopRpc);
-  const waiting = step?.status === "waiting" && !answer.error ? step : null;
-  const result = step?.status === "done" ? step.result : null;
-  const output = step?.status === "waiting" ? step.output : (result?.output ?? []);
-  const busy = start.isPending || answer.isPending || Boolean(waiting);
-  // A command still waiting on a dialog when the screen closes is stopped, with its pi.
-  const session = useRef<string | null>(null);
-  session.current = waiting?.session ?? null;
-  useEffect(
-    () => () => {
-      if (session.current) void stop({ session: session.current }).catch(() => {});
-    },
-    [],
-  );
-  const run = () => {
-    if (busy) return;
-    setStep(null);
-    answer.reset();
-    setRanArgs(args);
-    start.mutate({ cwd: cwd || undefined, command: command.name, args });
-  };
+  const rows = [
+    ...described.tools.map((tool) => ({ key: `t:${tool.name}`, kind: "tool", name: tool.name, help: tool.description })),
+    ...described.flags.map((flag) => ({ key: `f:${flag.name}`, kind: "flag", name: `--${flag.name}`, help: flag.description ?? "" })),
+    ...described.shortcuts.map((shortcut) => ({ key: `s:${shortcut.shortcut}`, kind: "shortcut", name: shortcut.shortcut, help: shortcut.description ?? "" })),
+  ];
+  if (!rows.length) return null;
   return (
-    <View style={{ borderTopWidth: first ? 0 : 1, borderColor: theme.colors.border }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        accessibilityLabel={`/${command.name}`}
-        onPress={onToggle}
-        style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, backgroundColor: hovered ? theme.colors.surface2 : "transparent" })}
-      >
-        <Txt size="sm" mono weight="600">
-          {`/${command.name}`}
-        </Txt>
-        <Txt size="xs" tone="muted" numberOfLines={expanded ? undefined : 1} style={{ flex: 1 }}>
-          {command.description}
-        </Txt>
-        <Icon name={expanded ? "ChevronUp" : "ChevronDown"} size={14} color={theme.colors.foregroundMuted} />
-      </Pressable>
-      {expanded ? (
-        <Stack gap={10} style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
-          <Row gap={8} align="flex-start">
-            <View style={{ flex: 1 }}>
-              <Field value={args} onChangeText={setArgs} placeholder="arguments" mono onSubmit={run} />
-            </View>
-            <Button label="Run" variant="primary" icon="Play" busy={busy} onPress={run} />
-          </Row>
-          {start.error ? <ErrorBox error={start.error} /> : null}
-          {answer.error ? <ErrorBox error={answer.error} /> : null}
-          {step ? (
-            <Stack gap={8}>
-              {output.map((notice, index) => (
-                <Stack key={index} gap={4}>
-                  {notice.level !== "info" ? <Badge label={notice.level} tone={notice.level === "error" ? "danger" : notice.level === "warning" ? "warning" : "muted"} /> : null}
-                  <CodeBlock text={notice.text} maxHeight={360} />
-                </Stack>
-              ))}
-              {result && !output.length ? (
-                <Txt size="sm" tone="muted">
-                  {`/${command.name} ran and printed nothing.`}
+    <Section title="Adds" description="Tools the model can call, pi flags, and keyboard shortcuts in pi's TUI.">
+      <Card padded={false} style={{ gap: 0 }}>
+        {rows.map((row, index) => (
+          <Row key={row.key} gap={10} align="flex-start" style={{ padding: 12, borderTopWidth: index ? 1 : 0, borderColor: theme.colors.border }}>
+            <Badge label={row.kind} />
+            <Stack gap={2} style={{ flex: 1 }}>
+              <Txt size="sm" mono weight="600">
+                {row.name}
+              </Txt>
+              {row.help ? (
+                <Txt size="xs" tone="muted" numberOfLines={3}>
+                  {row.help}
                 </Txt>
               ) : null}
-              {result?.agentInvoked ? <AgentTurn command={command.name} args={ranArgs} cwd={cwd} /> : null}
             </Stack>
-          ) : null}
-        </Stack>
-      ) : null}
-      <CommandDialogModal
-        command={command.name}
-        dialog={waiting?.dialog ?? null}
-        busy={answer.isPending}
-        onAnswer={(dialog, value) => waiting && answer.mutate({ session: waiting.session, dialog, answer: value })}
-      />
-    </View>
-  );
-}
-
-/** The `pi/<provider>/<model>` that Paseo needs to create a pi agent on pi's default model. */
-function piAgentProvider(defaults: { provider: string | null; model: string | null } | undefined): string | null {
-  if (!defaults?.model) return null;
-  if (defaults.provider) return `pi/${defaults.provider}/${defaults.model}`;
-  return defaults.model.includes("/") ? `pi/${defaults.model}` : null;
-}
-
-/** The plugin stopped the agent turn the command started; a new pi agent can run the command instead. */
-function AgentTurn({ command, args, cwd }: { command: string; args: string; cwd: string }) {
-  const paseo = usePaseo();
-  const { navigation } = useUi();
-  const overview = useRpcQuery(overviewRpc, { cwd: cwd || undefined }, { staleTime: 30_000 });
-  const provider = piAgentProvider(overview.data?.defaults);
-  const prompt = `/${command}${args.trim() ? ` ${args.trim()}` : ""}`;
-  const create = useMutation({
-    mutationFn: async () => (await paseo.agents.create({ cwd, config: { provider: provider! }, prompt })).id,
-    onSuccess: (agentId) => navigation?.openAgent({ agentId }),
-  });
-  if (create.isSuccess && !navigation) {
-    return <Notice tone="success" title="Created a pi agent">{`It runs ${prompt} in ${shortPath(cwd)}. Open it from that workspace's agents in Paseo.`}</Notice>;
-  }
-  const blocker = !cwd
-    ? "Choose a workspace at the top of the screen to run it in a new pi agent."
-    : overview.data && !provider
-      ? "Set pi's default model on the Overview tab to run it in a new pi agent."
-      : null;
-  return (
-    <Stack gap={8}>
-      <Notice
-        tone="warning"
-        title="The command started an agent turn"
-        action={blocker ? undefined : <Button small variant="primary" icon="Bot" label="Run in a new pi agent" busy={create.isPending} disabled={!provider} onPress={() => create.mutate()} />}
-      >
-        {`This temporary pi session has nobody to watch the turn, so it was stopped. ${blocker ?? `A new pi agent in ${shortPath(cwd)} runs ${prompt} as its first prompt.`}`}
-      </Notice>
-      {create.error ? <ErrorBox error={create.error} title="Could not create the agent" /> : null}
-    </Stack>
+          </Row>
+        ))}
+      </Card>
+    </Section>
   );
 }
 

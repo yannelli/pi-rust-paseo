@@ -1,4 +1,5 @@
 // Live status of the pi work around an agent: todos, background tasks, timers, goals, and workflow runs.
+import { LiveSessionSchema } from "./deferred";
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 import { RunSummarySchema } from "./runs";
@@ -121,6 +122,8 @@ export const agentStatusRpc = defineRpc({
     goals: z.array(GoalSchema),
     runs: z.array(RunSummarySchema),
     subagents: z.array(SubagentRunSchema),
+    /** What `deferred` kept out of this session's last prompt; null without a state file. */
+    deferred: LiveSessionSchema.nullable(),
   }),
 });
 

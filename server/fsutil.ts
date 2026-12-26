@@ -3,14 +3,18 @@ import path from "node:path";
 
 let next = 0;
 
-/** Writes through a temporary file and a rename, so readers never see a partial file. An existing file keeps its mode. */
-export async function writeAtomic(file: string, text: string): Promise<void> {
+/**
+ * Writes through a temporary file and a rename, so readers never see a partial file. An existing
+ * file keeps its mode; a new one gets `newMode` when given.
+ */
+export async function writeAtomic(file: string, text: string, newMode?: number): Promise<void> {
   await fs.mkdir(path.dirname(file), { recursive: true });
   // The temporary name must not end in `.json`: the runner reads every `*.json` in its queues.
   const tmp = `${file}.${process.pid}-${next++}.tmp`;
   const existing = await fs.stat(file).catch(() => null);
-  await fs.writeFile(tmp, text);
+  await fs.writeFile(tmp, text, newMode === undefined ? undefined : { mode: newMode });
   if (existing) await fs.chmod(tmp, existing.mode & 0o7777);
+  else if (newMode !== undefined) await fs.chmod(tmp, newMode);
   await fs.rename(tmp, file);
 }
 

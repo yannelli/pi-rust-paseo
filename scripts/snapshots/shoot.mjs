@@ -113,6 +113,29 @@ const shots = [
       await page.getByPlaceholder("mcp__github__create_issue").fill("mcp__github__delete_repo");
     },
   },
+  {
+    name: "extension-settings",
+    query: { tab: "extensions", cwd: WORKTREE },
+    height: 1820,
+    async act(page) {
+      await page.getByLabel("Manage subagents").click();
+      await page.waitForTimeout(1200);
+      await page.getByRole("button", { name: "/agents", exact: true }).click();
+      await page.getByRole("radio", { name: "runs" }).click();
+    },
+  },
+  {
+    name: "mobile-deferred-live",
+    query: { tab: "extensions", cwd: WORKTREE, compact: "1" },
+    compact: true,
+    async act(page) {
+      await page.getByLabel("Manage deferred").click();
+      await page.waitForTimeout(1200);
+      await page.getByRole("tab", { name: "Live" }).click();
+      await page.waitForTimeout(600);
+      await page.getByText("Tokens kept out").scrollIntoViewIfNeeded();
+    },
+  },
   { name: "composer", query: { view: "composer", w: "720" }, width: 720, height: 640, element: { selector: "#popover", name: "popover" } },
   { name: "todo-tree", query: { view: "composer" }, act: openTodo },
   { name: "mobile-todo-tree", query: { view: "composer", compact: "1", theme: "light" }, compact: true, act: openTodo },

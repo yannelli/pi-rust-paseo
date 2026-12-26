@@ -1,93 +1,26 @@
-// The `deferred` extension: its rules from every source, one-tap mode changes, new rules, a check
-// of which rule decides a name, its options, and its live status from `/deferred status`.
+// The `deferred` extension: what sessions keep out of the prompt now, its options and
+// `/deferred status`, a check of which rule decides a name, its rules, and new rules.
 import type { RpcOutput } from "@getpaseo/plugin";
 import { useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { catalogRpc, extensionCommandRunRpc } from "../shared/contracts";
-import {
-  DEFERRED_KINDS,
-  MODE_HELP,
-  decide,
-  deferredConfigRpc,
-  deferredOptionsRpc,
-  deferredSetRpc,
-  modesFor,
-  type DeferredKind,
-  type DeferredMode,
-  type Rule,
-} from "../shared/deferred";
+import { DEFERRED_KINDS, MODE_HELP, decide, deferredConfigRpc, deferredOptionsRpc, deferredSetRpc, type DeferredKind, type DeferredMode, type Rule } from "../shared/deferred";
+import { LiveView } from "./deferred-live";
+import { KIND_HINTS, KIND_LABELS, KIND_SINGULAR, MODE_TONES, ModeSwitch, scopeLabel } from "./deferred-parts";
+import { INVALIDATES, Rules } from "./deferred-rules";
 import { useRpcMutation, useRpcQuery } from "./queries";
-import {
-  Badge,
-  Button,
-  Card,
-  Chips,
-  CodeBlock,
-  Empty,
-  ErrorBox,
-  Field,
-  IconButton,
-  Notice,
-  Row,
-  Section,
-  Spinner,
-  Stack,
-  TabBar,
-  Txt,
-  tint,
-  toneColor,
-  useUi,
-  type Tone,
-} from "./ui";
+import { Badge, Button, Card, Chips, CodeBlock, ErrorBox, Field, IconButton, Notice, Row, Section, Spinner, Stack, TabBar, Txt, useUi } from "./ui";
 
-const KIND_LABELS: Record<DeferredKind, string> = { tools: "Tools", skills: "Skills", context: "Context", sections: "Sections" };
-const KIND_SINGULAR: Record<DeferredKind, string> = { tools: "tool", skills: "skill", context: "context", sections: "section" };
-const KIND_HINTS: Record<DeferredKind, string> = {
-  tools: "read, mcp__github__*, mcp__*",
-  skills: "commit, release-*, *",
-  context: "AGENTS.md, docs/AGENTS.md",
-  sections: "mcp_servers",
-};
-const MODE_TONES: Record<DeferredMode, Tone> = { on: "success", names: "accent", deferred: "warning", user: "accent", off: "danger" };
-const INVALIDATES = ["deferred.config"] as const;
-
-type Scope = "global" | "project" | "repo";
-
-function scopeLabel(rule: Pick<Rule, "scope" | "repo">): string {
-  return rule.scope === "repo" ? `repo ${rule.repo}` : rule.scope === "project" ? "workspace" : "global";
-}
-
-/** Small segmented control of the modes a kind allows. */
-function ModeSwitch({ kind, value, onChange, disabled }: { kind: DeferredKind; value: DeferredMode; onChange: (mode: DeferredMode) => void; disabled?: boolean }) {
-  const { theme } = useUi();
-  return (
-    <View style={{ flexDirection: "row", borderRadius: 7, padding: 2, gap: 2, backgroundColor: theme.colors.surface0, borderWidth: 1, borderColor: theme.colors.border, opacity: disabled ? 0.55 : 1 }}>
-      {modesFor(kind).map((mode) => {
-        const active = mode === value;
-        const color = toneColor(theme, MODE_TONES[mode]);
-        return (
-          <Pressable
-            key={mode}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: active, disabled }}
-            accessibilityLabel={`${mode}: ${MODE_HELP[mode]}`}
-            disabled={disabled || active}
-            onPress={() => onChange(mode)}
-            style={{ paddingHorizontal: 7, height: 22, justifyContent: "center", borderRadius: 5, backgroundColor: active ? tint(color, mode === "names" || mode === "user" ? 0.55 : 0.22) : "transparent" }}
-          >
-            <Txt size="xs" weight={active ? "700" : "500"} tone={active ? (mode === "names" || mode === "user" ? "default" : MODE_TONES[mode]) : "muted"}>
-              {mode}
-            </Txt>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
+type Scope = Rule["scope"];
+type Part = "rules" | "live" | "check";
 
 export function DeferredManager({ cwd }: { cwd: string }) {
+  const { compact } = useUi();
   const config = useRpcQuery(deferredConfigRpc, { cwd: cwd || undefined }, { staleTime: 10_000 });
+  const [view, setView] = useState<Part>("rules");
   const data = config.data;
+  // On a phone one part shows at a time; on a wide screen all of them, in order.
+  const show = (part: Part) => !compact || view === part;
   return (
     <Stack gap={20}>
       {config.isLoading ? <Spinner label="Reading the deferred rules" /> : null}
@@ -95,9 +28,25 @@ export function DeferredManager({ cwd }: { cwd: string }) {
       {data ? (
         <>
           <Overview data={data} cwd={cwd} />
-          <CheckName rules={data.rules} />
-          <Rules data={data} cwd={cwd} />
-          <AddRule data={data} cwd={cwd} />
+          {compact ? (
+            <TabBar
+              tabs={[
+                { id: "rules", label: "Rules", badge: data.rules.length || undefined },
+                { id: "live", label: "Live" },
+                { id: "check", label: "Check" },
+              ]}
+              value={view}
+              onChange={setView}
+            />
+          ) : null}
+          {show("check") ? <CheckName rules={data.rules} /> : null}
+          {show("rules") ? (
+            <>
+              <Rules data={data} cwd={cwd} />
+              <AddRule data={data} cwd={cwd} />
+            </>
+          ) : null}
+          {show("live") ? <LiveView cwd={cwd} /> : null}
         </>
       ) : null}
     </Stack>
@@ -198,85 +147,6 @@ function CheckName({ rules }: { rules: Rule[] }) {
           </Row>
         ) : null}
       </Card>
-    </Section>
-  );
-}
-
-const PAGE = 60;
-
-function Rules({ data, cwd }: { data: Config; cwd: string }) {
-  const { theme } = useUi();
-  const [kind, setKind] = useState<DeferredKind>("tools");
-  const [filter, setFilter] = useState("");
-  const [scope, setScope] = useState<"all" | Scope>("all");
-  const [limit, setLimit] = useState(PAGE);
-  const set = useRpcMutation(deferredSetRpc, { invalidates: INVALIDATES });
-  const words = filter.trim().toLowerCase();
-  const rules = data.rules.filter((rule) => rule.kind === kind && (scope === "all" || rule.scope === scope) && (!words || rule.pattern.toLowerCase().includes(words)));
-  // The rule that wins for a pattern is the last one in precedence order.
-  const shown = useMemo(() => [...rules].reverse(), [rules]);
-  const tabs = DEFERRED_KINDS.map((k) => ({ id: k, label: KIND_LABELS[k], badge: data.rules.filter((rule) => rule.kind === k).length || undefined, badgeTone: "muted" as Tone }));
-  const change = (rule: Rule, mode: DeferredMode | null) =>
-    set.mutate({ cwd: cwd || undefined, scope: rule.scope, repo: rule.repo ?? undefined, kind: rule.kind, pattern: rule.pattern, mode });
-  return (
-    <Section title="Rules" description="Rules that win come first. Tap a mode to change a rule; new pi sessions use it, and running ones after /deferred reload.">
-      <TabBar tabs={tabs} value={kind} onChange={(next) => { setKind(next); setLimit(PAGE); }} />
-      <Row gap={10} wrap>
-        <View style={{ flex: 1, minWidth: 200 }}>
-          <Field value={filter} onChangeText={setFilter} placeholder={`Filter ${KIND_LABELS[kind].toLowerCase()} patterns`} />
-        </View>
-        <Chips
-          options={[
-            { label: "All", value: "all" as const },
-            { label: "Global", value: "global" as const },
-            { label: "Workspace", value: "project" as const },
-            { label: "Repo", value: "repo" as const },
-          ]}
-          value={scope}
-          onChange={setScope}
-        />
-      </Row>
-      {set.error ? <ErrorBox error={set.error} /> : null}
-      {shown.length === 0 ? (
-        <Card>
-          <Empty icon="Layers" title={`No ${KIND_LABELS[kind].toLowerCase()} rules${words || scope !== "all" ? " match" : ""}`} body="Everything without a rule loads as usual." />
-        </Card>
-      ) : (
-        <Card padded={false} style={{ gap: 0 }}>
-          {shown.slice(0, limit).map((rule, index) => {
-            const editable = rule.origin === "settings";
-            const busy = set.isPending && set.variables?.pattern === rule.pattern && set.variables?.kind === rule.kind && set.variables?.scope === rule.scope;
-            return (
-              <Row
-                key={`${rule.scope}:${rule.repo}:${rule.origin}:${rule.pattern}`}
-                gap={10}
-                wrap
-                style={{ paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: index ? 1 : 0, borderColor: theme.colors.border, opacity: rule.applies ? 1 : 0.55 }}
-              >
-                <Stack gap={1} style={{ flex: 1, minWidth: 180 }}>
-                  <Txt size="sm" mono numberOfLines={1}>
-                    {rule.pattern}
-                  </Txt>
-                  <Row gap={4}>
-                    <Txt size="xs" tone="muted">
-                      {scopeLabel(rule)}
-                    </Txt>
-                    {rule.origin === "file" ? <Badge label="deferred.json · read-only" /> : null}
-                    {!rule.applies ? <Badge label="not active here" tone="warning" /> : null}
-                  </Row>
-                </Stack>
-                <ModeSwitch kind={rule.kind} value={rule.mode} disabled={!editable || busy} onChange={(mode) => change(rule, mode)} />
-                <IconButton icon="Trash2" label={`Remove ${rule.pattern}`} tone="danger" disabled={!editable || busy} onPress={() => change(rule, null)} />
-              </Row>
-            );
-          })}
-          {shown.length > limit ? (
-            <View style={{ padding: 10, borderTopWidth: 1, borderColor: theme.colors.border, alignItems: "center" }}>
-              <Button small variant="ghost" label={`Show ${Math.min(PAGE, shown.length - limit)} more of ${shown.length - limit}`} onPress={() => setLimit(limit + PAGE)} />
-            </View>
-          ) : null}
-        </Card>
-      )}
     </Section>
   );
 }

@@ -7,6 +7,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { PaseoApi } from "./paseo";
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
+import { LiveSessionSchema, type LiveSession } from "../shared/deferred";
 import { isActive, type RunSummary } from "../shared/runs";
 import {
   RECENT_FAILURE_MS,
@@ -23,6 +24,7 @@ import {
   type todoEditRpc,
 } from "../shared/status";
 import { exists, listDir, readJson, readTail, readText, writeAtomic, prettyJson } from "./fsutil";
+import { liveDir } from "./deferred";
 import { agentDir } from "./pi";
 import { allRuns } from "./runs";
 import { applyTodoEdit, readTodos, todoBinary } from "./todo-tree";
@@ -400,6 +402,14 @@ async function readSummary(paseo: PaseoApi): Promise<{ agents: AgentStatusSummar
   return { agents: out };
 }
 
+/** The deferred state file of a pi session (server/deferred.ts liveDir), or null. */
+export async function readDeferredState(sessionId: string): Promise<LiveSession | null> {
+  if (!/^[\w-]+$/.test(sessionId)) return null;
+  const raw = await readJson(path.join(liveDir(), `${sessionId}.json`)).catch(() => null);
+  const parsed = LiveSessionSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
+
 export async function agentStatus({ agentId }: RpcInput<typeof agentStatusRpc>, paseo: PaseoApi | null): Promise<RpcOutput<typeof agentStatusRpc>> {
   if (!paseo) throw new Error("The plugin has no daemon session yet.");
   const agent = await findAgent(paseo, agentId);
@@ -417,5 +427,6 @@ export async function agentStatus({ agentId }: RpcInput<typeof agentStatusRpc>, 
     goals: agent.isPi && (await exists(agent.cwd)) ? await readGoals(agent.cwd) : [],
     runs: [...active, ...recent],
     subagents: await readSubagentRuns(agent.sessionId),
+    deferred: agent.sessionId ? await readDeferredState(agent.sessionId) : null,
   };
 }

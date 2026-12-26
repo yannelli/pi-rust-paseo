@@ -130,3 +130,55 @@ export const deferredOptionsRpc = defineRpc({
   input: z.object({ auto: z.union([z.number().min(0).max(100), z.literal(false)]), maxResults: z.number().int().min(1).max(50) }),
   output: z.object({ path: z.string() }),
 });
+
+export const DeferredEditSchema = z.object({
+  scope: z.enum(["global", "project", "repo"]),
+  /** The `repos` key of a repo rule; the workspace's repo when absent. */
+  repo: z.string().optional(),
+  /** `settings` for the `deferred` setting, `file` for a deferred.json file. */
+  origin: z.enum(["settings", "file"]),
+  kind: z.enum(DEFERRED_KINDS),
+  pattern: z
+    .string()
+    .min(1)
+    .refine((value) => !/\s/.test(value), "A pattern cannot contain spaces."),
+  /** null removes the rule. */
+  mode: z.enum(DEFERRED_MODES).nullable(),
+});
+export type DeferredEdit = z.infer<typeof DeferredEditSchema>;
+
+/** Rule changes applied in order, with one write per file: a rename or a move is a removal and an addition. */
+export const deferredEditRpc = defineRpc({
+  name: "deferred.edit",
+  input: z.object({ cwd: z.string().optional(), edits: z.array(DeferredEditSchema).min(1).max(500) }),
+  output: z.object({ paths: z.array(z.string()) }),
+});
+
+const LiveItemSchema = z.object({ kind: z.enum(DEFERRED_KINDS), name: z.string(), mode: z.string().optional(), tokens: z.number() });
+export type LiveItem = z.infer<typeof LiveItemSchema>;
+
+/** `<agentDir>/ext/deferred/sessions/<id>.json`, written by deferred 0.5.41 and newer (its README, Session state). */
+export const LiveSessionSchema = z.object({
+  version: z.number(),
+  sessionId: z.string(),
+  cwd: z.string(),
+  repo: z.string().nullable().optional(),
+  sources: z.array(z.string()).default([]),
+  autoPercent: z.number().nullable().optional(),
+  auto: z.boolean().default(false),
+  prompted: z.boolean().default(false),
+  items: z.array(LiveItemSchema).default([]),
+  off: z.array(LiveItemSchema).default([]),
+  user: z.array(LiveItemSchema).default([]),
+  loaded: z.array(z.string()).default([]),
+  tokensKeptOut: z.number().default(0),
+  warnings: z.array(z.string()).default([]),
+  updatedAt: z.number().default(0),
+});
+export type LiveSession = z.infer<typeof LiveSessionSchema>;
+
+export const deferredLiveRpc = defineRpc({
+  name: "deferred.live",
+  input: z.object({ cwd: z.string().optional() }),
+  output: z.object({ sessions: z.array(LiveSessionSchema), unreadable: z.number() }),
+});

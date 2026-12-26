@@ -23,6 +23,7 @@ import { QuickAction, SessionControls } from "./composer";
 import { openManager, openPluginSettings, openRun } from "./host";
 import { poll, useRpcMutation, useRpcQuery } from "./queries";
 import { ApprovalButtons, useNow } from "./runs";
+import { DeferredStatus } from "./status-deferred";
 import { TodoTree } from "./todo-tree";
 import { Subagents } from "./subagents";
 import {
@@ -150,6 +151,7 @@ function AgentStatus({ agentId, workspaceId, close }: PluginComposerPillPopoverP
         {data && data.runs.length > 0 ? <Runs runs={data.runs} now={now} close={close} /> : null}
         {data && data.goals.length > 0 ? <Goals goals={data.goals} now={now} /> : null}
         {data && data.timers.length > 0 ? <Timers timers={data.timers} now={now} /> : null}
+        {data?.deferred ? <DeferredStatus state={data.deferred} title={<SectionTitle icon="Layers" title="Deferred" />} /> : null}
         {empty ? <Txt size="sm" tone="muted">{data.agent.isPi ? "No background activity." : "No workflow runs."}</Txt> : null}
       </ScrollView>
     </View>

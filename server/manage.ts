@@ -29,6 +29,7 @@ import type {
   usageRpc,
 } from "../shared/contracts";
 import { prettyJson, readText, writeAtomic } from "./fsutil";
+import { forgetDescriptions } from "./describe";
 import { parseExtensionList, parseInfo, parseModels, parsePackageList, parseSearch } from "./parse";
 import { agentDir, forgetVersion, piCommand, piJson, projectDir, runPi } from "./pi";
 import { withPiRpc } from "./rpc";
@@ -108,6 +109,7 @@ export async function update({ target, force }: RpcInput<typeof updateRpc>): Pro
   const args = ["update", flag];
   if (force && (target === "self" || target === "all")) args.push("--force");
   const result = await piCommand(args, { timeoutMs: 600_000 });
+  forgetDescriptions();
   if (target === "self" || target === "all") forgetVersion();
   if (target === "models" || target === "all") modelCache = undefined;
   return result;
@@ -322,5 +324,6 @@ export function extensionCommand(action: ExtensionAction, target: string, scope:
 }
 
 export function runExtension({ action, target, scope, cwd }: RpcInput<typeof extensionsRunRpc>): Promise<RpcOutput<typeof extensionsRunRpc>> {
+  forgetDescriptions();
   return extensionCommand(action, target.trim(), scope, cwd);
 }

@@ -6,6 +6,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const HOME = "/Users/ada";
 export const MAIN = `${HOME}/code/acme-api`;
@@ -451,10 +452,20 @@ export function setup({ fresh = false } = {}) {
     }
   }, 2000);
 
-  // A pi for the RPC probes: it lists no commands and runs nothing else.
+  // A pi for the RPC probes: it lists no commands and runs nothing else. As the native program of
+  // the demo packages it prints their --describe output, captured from pi-rust-ext 0.5.41.
   const fakePi = path.join(root, "bin", "pi");
+  const described = fresh ? [] : fs.readdirSync(new URL("./describe/", import.meta.url)).map((file) => file.replace(/\.json$/, ""));
+  const packageDir = (name) => path.join(agentDir, "marketplace", "packages", name);
+  const packageList = ["User packages:", ...described.flatMap((name) => [`  marketplace:${name}`, `    ${packageDir(name)}`])].join("\n");
   write(fakePi, `#!${process.execPath}
 if (process.argv.includes("--version")) { console.log("0.12.12"); process.exit(0); }
+if (process.argv[2] === "list") { console.log(${JSON.stringify(packageList)}); process.exit(0); }
+if (process.argv.includes("--describe")) {
+  const file = ${JSON.stringify(fileURLToPath(new URL("./describe/", import.meta.url)))} + process.argv[2] + ".json";
+  if (require("fs").existsSync(file)) process.stdout.write(require("fs").readFileSync(file));
+  process.exit(0);
+}
 if (!process.argv.includes("rpc")) process.exit(1);
 let buffer = "";
 process.stdin.on("data", (chunk) => {
@@ -470,7 +481,39 @@ process.stdin.on("end", () => process.exit(0));
 `);
   fs.chmodSync(fakePi, 0o755);
 
+  for (const name of described) {
+    write(path.join(packageDir(name), "package.json"), { name: `@pi-rust-extensions/${name}`, version: "0.5.41", pi: { native: [{ command: fakePi, args: [name] }] }, piMarketplace: { name, tag: "v0.5.41" } });
+  }
   if (!fresh) {
+    write(path.join(agentDir, "ext", "subagents.json"), { maxForeground: 6, widget: "all", mentions: "direct", extraArgs: ["--no-skills"], piBin: "pi" });
+    write(path.join(agentDir, "ext", "deferred", "sessions", `${SESSION}.json`), {
+      version: 1,
+      sessionId: SESSION,
+      cwd: fs.realpathSync(real(WORKTREE)),
+      repo: "acme/acme-api",
+      sources: ["setting `deferred`"],
+      autoPercent: 10,
+      auto: true,
+      prompted: true,
+      items: [
+        { kind: "tools", name: "mcp__github__create_pull_request", mode: "deferred", tokens: 1840 },
+        { kind: "tools", name: "mcp__github__search_code", mode: "deferred", tokens: 1210 },
+        { kind: "tools", name: "mcp__playwright__browser_navigate", mode: "deferred", tokens: 960 },
+        { kind: "tools", name: "mcp__context7__query-docs", mode: "names", tokens: 720 },
+        { kind: "tools", name: "bg_run", mode: "names", tokens: 540 },
+        { kind: "tools", name: "subagent", mode: "names", tokens: 2310 },
+        { kind: "skills", name: "release-notes", mode: "names", tokens: 180 },
+        { kind: "skills", name: "design-review", mode: "names", tokens: 210 },
+        { kind: "context", name: "docs/AGENTS.md", mode: "deferred", tokens: 1650 },
+        { kind: "sections", name: "mcp_servers", mode: "names", tokens: 430 },
+      ],
+      off: [{ kind: "tools", name: "web_fetch", tokens: 380 }, { kind: "tools", name: "mcp__github__delete_repo", tokens: 260 }],
+      user: [{ kind: "skills", name: "deploy-prod", tokens: 150 }],
+      loaded: ["mcp__github__get_pull_request"],
+      tokensKeptOut: 10840,
+      warnings: [],
+      updatedAt: now - 40_000,
+    });
     write(path.join(agentDir, "ext", "todo-tree", "sessions", SESSION, "board.json"), fs.readFileSync(new URL("../../test/fixtures/todo-tree.json", import.meta.url), "utf8"));
     write(path.join(agentDir, "marketplace", "packages", "todo-tree", "package.json"), {
       piMarketplace: { name: "todo-tree" },
@@ -739,6 +782,7 @@ export function fixtures(now = Date.now(), { fresh = false } = {}) {
         ["tasks", "Open the background task manager", "background-tasks"],
         ["bg-clear", "Remove finished background tasks and their output", "background-tasks"],
         ["timers", "List heartbeats and schedules", "timers"],
+        ["agents", "Manage subagents in one panel: edit every field, new, copy, rename, move, delete or reset, and runs (`/agents runs`, `/agents list`, `/agents <name>`)", "subagents"],
       ].map(([name, description, ext]) => ({ name, description, extension: `native:@pi-rust-extensions/${ext}/${ext}` })),
       error: null,
     }),

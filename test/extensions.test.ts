@@ -9,14 +9,11 @@ import { before, test } from "node:test";
 import { pluginSettings, type CommandStep } from "../shared/contracts";
 import { canonicalMode, contextMatch, decide, globMatch, modesFor, type Rule } from "../shared/deferred";
 import { applySettings } from "../server/pi";
+import { deferredConfig, deferredOptions, deferredSet, repoFromRemote } from "../server/deferred";
 import {
   answerExtensionCommand,
-  deferredConfig,
-  deferredOptions,
-  deferredSet,
   extensionCommands,
   readExtensionConfig,
-  repoFromRemote,
   runExtensionCommand,
   startCommandSession,
   startExtensionCommand,

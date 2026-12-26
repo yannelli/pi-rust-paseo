@@ -4,7 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text } from "react-native";
 import { defaultsWriteRpc, extensionCommandsRpc, fastModeReadRpc, fastModeSupportRpc, settingsReadRpc } from "../shared/contracts";
-import { matchCommands, sessionCommands, type SessionCommand } from "../shared/slash";
+import { extensionDescribeRpc } from "../shared/describe";
+import { usageFromHint } from "../shared/infer";
+import { extensionName, matchCommands, sessionCommands, type SessionCommand } from "../shared/slash";
+import { CommandBuilder } from "./command-builder";
 import { isPiProvider } from "../shared/status";
 import { piRustIcon } from "./brand";
 import { openManager, openPluginSettings } from "./host";
@@ -225,8 +228,8 @@ function ExtensionControls({ cwd, commands, action, manage, back, refresh }: {
   const { theme, compact } = useUi();
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState("");
-  const [args, setArgs] = useState("");
   const sources = useRpcQuery(extensionCommandsRpc, { cwd, refresh: true }, { staleTime: 60_000, retry: false });
+  const references = new Map((sources.data?.commands ?? []).map((command) => [command.name, command.extension]));
   const hasExtensions = commands.some(({ name }) => name === "extensions");
   const other = commands.filter(({ name }) => !shortcuts.some(({ command }) => command === name));
   const matches = matchCommands(other, sources.data?.commands ?? [], filter);
@@ -253,7 +256,7 @@ function ExtensionControls({ cwd, commands, action, manage, back, refresh }: {
               accessibilityRole="button"
               accessibilityLabel={`/${name}`}
               accessibilityState={{ expanded }}
-              onPress={() => { setSelected(expanded ? "" : name); setArgs(""); }}
+              onPress={() => setSelected(expanded ? "" : name)}
               style={{ flexDirection: "row", gap: 8, alignItems: "center", minHeight: compact ? 44 : 34 }}
             >
               <Stack style={{ flex: 1 }} gap={2}>
@@ -266,16 +269,32 @@ function ExtensionControls({ cwd, commands, action, manage, back, refresh }: {
               <Icon name={expanded ? "ChevronUp" : "ChevronDown"} size={15} color={c.foregroundMuted} />
             </Pressable>
             {expanded ? (
-              <Stack gap={8}>
-                <Field value={args} onChangeText={setArgs} placeholder={argumentHint || "Command arguments"} />
-                <Row>
-                  <QuickAction icon="Send" label="Run in chat" {...action(args.trim() ? `${name} ${args.trim()}` : name)} />
-                </Row>
-              </Stack>
+              <ChatCommand
+                name={name}
+                argumentHint={argumentHint}
+                hint={argumentHint || description}
+                reference={references.get(name) ?? null}
+                cwd={cwd}
+                busy={action(name).disabled}
+                onRun={(args) => action(args ? `${name} ${args}` : name).onPress()}
+              />
             ) : null}
           </Stack>
         );
       })}
     </Stack>
   );
+}
+
+/** The menu of one session command, from its extension's description or its argument hint. */
+function ChatCommand({ name, argumentHint, hint, reference, cwd, busy, onRun }: { name: string; argumentHint: string; hint: string; reference: string | null; cwd: string; busy: boolean; onRun: (args: string) => void }) {
+  const native = Boolean(reference?.startsWith("native:"));
+  const described = useRpcQuery(
+    extensionDescribeRpc,
+    { reference: reference ?? "none", source: "", name: extensionName(reference ?? "none").replace(/[^a-z0-9._-]/gi, "-") || "none", cwd },
+    { staleTime: 60_000, enabled: native, retry: false },
+  );
+  if (native && described.isLoading) return <Txt size="sm" tone="muted">Loading the command menu…</Txt>;
+  const usage = described.data?.commands.find((command) => command.name === name)?.usage ?? usageFromHint(hint);
+  return <CommandBuilder name={name} usage={usage} placeholder={argumentHint || "Command arguments"} cwd={cwd} runLabel="Run in chat" runIcon="Send" busy={busy} onRun={onRun} />;
 }

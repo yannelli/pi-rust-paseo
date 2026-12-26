@@ -1,0 +1,478 @@
+{
+ "describeVersion": 1,
+ "name": "goal",
+ "sdkVersion": "0.5.40",
+ "protocolVersion": 1,
+ "commands": [
+  {
+   "name": "goal",
+   "description": "Draft a goal: start a guided goal with confirmation.",
+   "completions": false,
+   "usage": {
+    "args": [
+     {
+      "name": "idea",
+      "description": "What the goal is about",
+      "type": "text",
+      "required": false
+     }
+    ],
+    "agent": true
+   }
+  },
+  {
+   "name": "sisyphus",
+   "description": "Draft a Sisyphus goal: an ordered, persistent goal.",
+   "completions": false,
+   "usage": {
+    "args": [
+     {
+      "name": "idea",
+      "description": "What the Sisyphus goal is about",
+      "type": "text",
+      "required": false
+     }
+    ],
+    "agent": true
+   }
+  },
+  {
+   "name": "goal-direct",
+   "description": "Start a goal directly from the supplied objective.",
+   "completions": false,
+   "usage": {
+    "args": [
+     {
+      "name": "objective",
+      "description": "The objective; without it, an editor opens",
+      "type": "text",
+      "required": false
+     }
+    ],
+    "agent": true
+   }
+  },
+  {
+   "name": "sisyphus-direct",
+   "description": "Start a Sisyphus goal directly from the supplied objective and ordered steps.",
+   "completions": false,
+   "usage": {
+    "args": [
+     {
+      "name": "objective",
+      "description": "The objective and ordered steps; without it, an editor opens",
+      "type": "text",
+      "required": false
+     }
+    ],
+    "agent": true
+   }
+  },
+  {
+   "name": "goal-tweak",
+   "description": "Revise the objective or budget, with confirmation.",
+   "completions": false,
+   "usage": {
+    "args": [
+     {
+      "name": "change",
+      "description": "What to change in the focused goal",
+      "type": "text",
+      "required": false
+     }
+    ],
+    "agent": true
+   }
+  },
+  {
+   "name": "goal-pause",
+   "description": "Pause the goal and stop the current turn.",
+   "completions": false,
+   "usage": {}
+  },
+  {
+   "name": "goal-resume",
+   "description": "Continue and renew the autonomous run allowance.",
+   "completions": true,
+   "usage": {
+    "args": [
+     {
+      "name": "id",
+      "description": "An open goal id; without it, pick one",
+      "type": "string",
+      "required": false
+     }
+    ],
+    "agent": true
+   }
+  },
+  {
+   "name": "goal-clear",
+   "description": "Archive the goal after confirmation.",
+   "completions": false,
+   "usage": {
+    "changes": true
+   }
+  },
+  {
+   "name": "goal-list",
+   "description": "Show the open goals in this project.",
+   "completions": false,
+   "usage": {}
+  },
+  {
+   "name": "goal-status",
+   "description": "Show progress; accepts verbose and health.",
+   "completions": true,
+   "usage": {
+    "subcommands": [
+     {
+      "name": "verbose",
+      "description": "The focused goal in full"
+     },
+     {
+      "name": "health",
+      "description": "Goal file counts and the draft state"
+     }
+    ]
+   }
+  },
+  {
+   "name": "goal-refresh",
+   "description": "Read goal files and settings again.",
+   "completions": false,
+   "usage": {}
+  },
+  {
+   "name": "goal-recovery",
+   "description": "Inspect unreadable goal files; repair moves them aside after confirmation.",
+   "completions": true,
+   "usage": {
+    "subcommands": [
+     {
+      "name": "repair",
+      "description": "Move unreadable goal files to the archive",
+      "changes": true
+     }
+    ]
+   }
+  },
+  {
+   "name": "goal-focus",
+   "description": "Choose the goal this session works on.",
+   "completions": true,
+   "usage": {
+    "args": [
+     {
+      "name": "id",
+      "description": "An open goal id; without it, pick one",
+      "type": "string",
+      "required": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "goal-unfocus",
+   "description": "Detach this session, leaving the shared goal open.",
+   "completions": false,
+   "usage": {}
+  },
+  {
+   "name": "goal-settings",
+   "description": "Open goal settings.",
+   "completions": false,
+   "usage": {
+    "panel": true,
+    "changes": true
+   }
+  },
+  {
+   "name": "goal-cancel",
+   "description": "Cancel the guided draft without creating a goal.",
+   "completions": false,
+   "usage": {}
+  }
+ ],
+ "tools": [
+  {
+   "name": "create_goal",
+   "label": "Create goal",
+   "description": "Create and focus a goal on explicit user request."
+  },
+  {
+   "name": "get_goal",
+   "label": "Get goal",
+   "description": "Read goal state when the visible snapshot is insufficient."
+  },
+  {
+   "name": "update_goal",
+   "label": "Update goal",
+   "description": "Update goal status or save continuation when work stops."
+  },
+  {
+   "name": "set_goal_tasks",
+   "label": "Set goal tasks",
+   "description": "Replace the task tree with user confirmation, ending the turn."
+  },
+  {
+   "name": "update_goal_task",
+   "label": "Update goal task",
+   "description": "Update task progress during work, singly or in an atomic ordered batch."
+  },
+  {
+   "name": "goal_question",
+   "label": "Goal question",
+   "description": "Ask a question during goal drafting."
+  },
+  {
+   "name": "goal_questionnaire",
+   "label": "Goal questionnaire",
+   "description": "Group questions during goal drafting."
+  },
+  {
+   "name": "propose_goal_draft",
+   "label": "Propose goal draft",
+   "description": "Request user confirmation when the goal draft is ready."
+  }
+ ],
+ "flags": [],
+ "shortcuts": [
+  {
+   "shortcut": "ctrl+shift+t",
+   "description": "Expand or collapse the goal widget"
+  }
+ ],
+ "settings": [
+  {
+   "id": "file",
+   "title": "goal.json",
+   "description": "/goal-settings writes here. The project file applies above the setting. The project copy sets provider, model, and thinkingLevel only in a trusted project.",
+   "location": {
+    "kind": "file",
+    "path": "ext/goal.json"
+   },
+   "scopes": [
+    "global",
+    "project"
+   ],
+   "schema": {
+    "type": "object",
+    "properties": {
+     "disableTasks": {
+      "type": "boolean",
+      "title": "Disable tasks",
+      "description": "Removes the task tree tools.",
+      "default": false
+     },
+     "disableContracts": {
+      "type": "boolean",
+      "title": "Disable contracts",
+      "description": "Leaves verification contracts out of the prompts.",
+      "default": false
+     },
+     "disableAuditor": {
+      "type": "boolean",
+      "title": "Disable auditor",
+      "description": "Completes a goal without an audit.",
+      "default": false
+     },
+     "maxAutonomousRuns": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "title": "Autonomous runs",
+      "description": "Continuation runs for each start or resume; 0 turns continuation off and no value is unlimited.",
+      "examples": [
+       20
+      ]
+     },
+     "showAutonomousRuns": {
+      "type": "boolean",
+      "title": "Show run allowance",
+      "description": "Shows the run allowance in the prompt.",
+      "default": true
+     },
+     "strictExecutionContract": {
+      "type": "boolean",
+      "title": "Allow waits",
+      "description": "Lets the agent save wait continuations.",
+      "default": false
+     },
+     "hideUnfocusedPrompt": {
+      "type": "boolean",
+      "title": "Hide unfocused prompt",
+      "description": "Leaves the unfocused-goal reminder out of the prompt.",
+      "default": false
+     },
+     "hideUnfocusedBanner": {
+      "type": "boolean",
+      "title": "Hide unfocused status",
+      "description": "Leaves the unfocused-goal status out of the status line.",
+      "default": false
+     },
+     "objectiveMaxChars": {
+      "type": "integer",
+      "minimum": 0,
+      "title": "Objective length limit",
+      "description": "The most characters an objective may have; 0 or no value is no limit.",
+      "examples": [
+       2000
+      ]
+     },
+     "provider": {
+      "type": "string",
+      "title": "Auditor provider",
+      "description": "The provider of model when model has no provider/ prefix.",
+      "examples": [
+       "anthropic"
+      ]
+     },
+     "model": {
+      "type": "string",
+      "title": "Auditor model",
+      "description": "The auditor model as provider/id, or an id with provider; the current model without it.",
+      "x-suggest": "model",
+      "examples": [
+       "anthropic/claude-opus-5-5"
+      ]
+     },
+     "thinkingLevel": {
+      "type": "string",
+      "title": "Auditor thinking",
+      "description": "The auditor thinking level; the default without it.",
+      "x-suggest": "thinking",
+      "examples": [
+       "high"
+      ]
+     },
+     "goalsRoot": {
+      "type": "string",
+      "title": "Goal file directory",
+      "description": "Goal file directory relative to the project, ~/ expands; the agent state dir without it.",
+      "x-suggest": "path",
+      "examples": [
+       ".pi/goals"
+      ]
+     }
+    }
+   },
+   "reload": "/goal-refresh"
+  },
+  {
+   "id": "setting",
+   "title": "goal setting",
+   "description": "The goal key of settings.json, above the global files. The project copy sets provider, model, and thinkingLevel only in a trusted project.",
+   "location": {
+    "kind": "setting",
+    "key": "goal"
+   },
+   "scopes": [
+    "global",
+    "project"
+   ],
+   "schema": {
+    "type": "object",
+    "properties": {
+     "disableTasks": {
+      "type": "boolean",
+      "title": "Disable tasks",
+      "description": "Removes the task tree tools.",
+      "default": false
+     },
+     "disableContracts": {
+      "type": "boolean",
+      "title": "Disable contracts",
+      "description": "Leaves verification contracts out of the prompts.",
+      "default": false
+     },
+     "disableAuditor": {
+      "type": "boolean",
+      "title": "Disable auditor",
+      "description": "Completes a goal without an audit.",
+      "default": false
+     },
+     "maxAutonomousRuns": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "title": "Autonomous runs",
+      "description": "Continuation runs for each start or resume; 0 turns continuation off and no value is unlimited.",
+      "examples": [
+       20
+      ]
+     },
+     "showAutonomousRuns": {
+      "type": "boolean",
+      "title": "Show run allowance",
+      "description": "Shows the run allowance in the prompt.",
+      "default": true
+     },
+     "strictExecutionContract": {
+      "type": "boolean",
+      "title": "Allow waits",
+      "description": "Lets the agent save wait continuations.",
+      "default": false
+     },
+     "hideUnfocusedPrompt": {
+      "type": "boolean",
+      "title": "Hide unfocused prompt",
+      "description": "Leaves the unfocused-goal reminder out of the prompt.",
+      "default": false
+     },
+     "hideUnfocusedBanner": {
+      "type": "boolean",
+      "title": "Hide unfocused status",
+      "description": "Leaves the unfocused-goal status out of the status line.",
+      "default": false
+     },
+     "objectiveMaxChars": {
+      "type": "integer",
+      "minimum": 0,
+      "title": "Objective length limit",
+      "description": "The most characters an objective may have; 0 or no value is no limit.",
+      "examples": [
+       2000
+      ]
+     },
+     "provider": {
+      "type": "string",
+      "title": "Auditor provider",
+      "description": "The provider of model when model has no provider/ prefix.",
+      "examples": [
+       "anthropic"
+      ]
+     },
+     "model": {
+      "type": "string",
+      "title": "Auditor model",
+      "description": "The auditor model as provider/id, or an id with provider; the current model without it.",
+      "x-suggest": "model",
+      "examples": [
+       "anthropic/claude-opus-5-5"
+      ]
+     },
+     "thinkingLevel": {
+      "type": "string",
+      "title": "Auditor thinking",
+      "description": "The auditor thinking level; the default without it.",
+      "x-suggest": "thinking",
+      "examples": [
+       "high"
+      ]
+     },
+     "goalsRoot": {
+      "type": "string",
+      "title": "Goal file directory",
+      "description": "Goal file directory relative to the project, ~/ expands; the agent state dir without it.",
+      "x-suggest": "path",
+      "examples": [
+       ".pi/goals"
+      ]
+     }
+    }
+   },
+   "reload": "/goal-refresh"
+  }
+ ]
+}
