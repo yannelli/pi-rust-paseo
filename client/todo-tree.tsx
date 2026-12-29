@@ -1,5 +1,6 @@
-import { Icon } from "@getpaseo/plugin/client/ui";
-import { useState } from "react";
+import type { RpcInput } from "@getpaseo/plugin";
+import { FlatList, Icon } from "@getpaseo/plugin/client/ui";
+import { memo, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { TODO_LEVELS, todoEditRpc, type TodoBoard } from "../shared/status";
 import { useRpcMutation } from "./queries";
@@ -7,14 +8,22 @@ import { Button, Card, Chips, Field, ProgressBar, Row, Stack, Txt, UiModal, useU
 
 type Props = { agentId: string; board: TodoBoard & { editable: boolean } };
 type Task = TodoBoard["tasks"][number];
+type Change = RpcInput<typeof todoEditRpc>["change"];
+type Editor = { id: number | "new"; mode: "comment" | "create" | null; text: string };
+const newTask: Editor = { id: "new", mode: "create", text: "" };
 const statuses = [
   { value: "pending", label: "Pending", icon: "Circle" },
   { value: "in_progress", label: "In progress", icon: "CircleDot" },
   { value: "completed", label: "Done", icon: "CircleCheck" },
 ] as const;
 
-export function TodoTree({ agentId, board }: Props) {
-  const { theme, compact } = useUi();
+function taskEditor(id?: number): Editor | null {
+  return id === undefined ? null : { id, mode: null, text: "" };
+}
+
+// The status popover ticks every second, even when the board hasn't changed.
+export const TodoTree = memo(function TodoTree({ agentId, board }: Props) {
+  const { theme } = useUi();
   const [open, setOpen] = useState(false);
   const { done, total } = board.progress;
   const current = board.tasks.find((task) => !task.progress && task.status === "in_progress");
@@ -30,97 +39,135 @@ export function TodoTree({ agentId, board }: Props) {
         {total ? <ProgressBar value={done / total} height={3} /> : null}
         {current ? <Txt size="xs" tone="muted" numberOfLines={1}>{current.owner ? `${current.subject} · @${current.owner}` : current.subject}</Txt> : null}
       </Card>
-      <UiModal title="Todo Tree" open={open} onClose={() => setOpen(false)} contentContainerStyle={{ padding: compact ? 12 : 20, gap: 12 }}>
+      <UiModal title="Todo Tree" open={open} onClose={() => setOpen(false)} scrollable={false} contentContainerStyle={{ padding: 0, gap: 0 }}>
         <Tree agentId={agentId} board={board} />
       </UiModal>
     </>
   );
-}
+});
 
 function Tree({ agentId, board }: Props) {
-  const { theme, compact } = useUi();
-  const c = theme.colors;
+  const { compact } = useUi();
   const { done, total } = board.progress;
-  const [selected, select] = useState<number | "new" | null>(total ? null : "new");
-  return (
-    <>
-      <Row>
-        <Txt size="sm" weight="600">{`${done} of ${total} done`}</Txt>
-        <View style={{ flex: 1 }}><ProgressBar value={total ? done / total : 0} /></View>
-        {board.editable && selected !== "new" ? <Button small icon="Plus" label="Add task" onPress={() => select("new")} /> : null}
-      </Row>
-      {board.editable && selected === "new" ? <Details agentId={agentId} board={board} close={() => select(null)} /> : null}
-      {board.tasks.length ? (
-        <Card padded={false} style={{ gap: 0 }}>
-          {board.tasks.map((task, index) => {
-            const status = statuses.find((s) => s.value === task.status)!;
-            const notes = task.comments?.length ?? 0;
-            const expandable = board.editable || notes > 0;
-            const expanded = expandable && selected === task.id;
-            const meta = [`#${task.id}`, status.label, task.owner && `@${task.owner}`, notes ? `${notes} note${notes === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ");
-            const color = task.status === "completed" ? c.statusSuccess : task.status === "in_progress" ? c.foreground : c.foregroundMuted;
-            return (
-              <View key={task.id} style={{ borderTopWidth: index ? 1 : 0, borderColor: c.border }}>
-                <Pressable
-                  disabled={!expandable}
-                  accessibilityRole={expandable ? "button" : "text"}
-                  accessibilityLabel={`${task.subject}, ${meta}`}
-                  accessibilityState={{ expanded }}
-                  onPress={() => select(expanded ? null : task.id)}
-                  style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({
-                    padding: 12,
-                    paddingLeft: 12 + task.depth * (compact ? 14 : 20),
-                    backgroundColor: hovered || expanded ? c.surface2 : "transparent",
-                  })}
-                >
-                  <Row>
-                    <Icon name={status.icon} size={16} color={color} />
-                    <Stack gap={1} style={{ flex: 1 }}>
-                      <Txt size="sm" weight="600" numberOfLines={expandable && !expanded ? 2 : undefined}>{task.subject}</Txt>
-                      <Txt size="xs" tone="muted" numberOfLines={expandable && !expanded ? 1 : undefined}>{meta}</Txt>
-                    </Stack>
-                    {task.progress ? <Txt size="sm" tone="muted">{`${task.progress.done}/${task.progress.total}`}</Txt> : null}
-                    {expandable ? <Icon name={expanded ? "ChevronUp" : "ChevronDown"} size={14} color={c.foregroundMuted} /> : null}
-                  </Row>
-                </Pressable>
-                {expanded ? <Details agentId={agentId} board={board} task={task} close={() => select(null)} /> : null}
-              </View>
-            );
-          })}
-        </Card>
-      ) : null}
-    </>
-  );
-}
-
-function Details({ agentId, board, task, close }: Props & { task?: Task; close: () => void }) {
-  const [mode, setMode] = useState<"comment" | "create" | null>(task ? null : "create");
-  const [text, setText] = useState("");
-  const target = { agentId, epoch: board.epoch };
-  const reset = () => {
-    setText("");
-    if (task) setMode(null);
-    else close();
-  };
+  // A row can leave the render window while its draft or save is still active.
+  const [editor, select] = useState<Editor | null>(total ? null : newTask);
   const edit = useRpcMutation(todoEditRpc, {
     invalidates: ["status.agent"],
     success: (result) => result.message,
-    onSuccess: (_, input) => {
-      if (input.change.action !== "update") reset();
+    onSuccess: (_, { change }) => {
+      if (change.action === "update") return;
+      const id = change.action === "comment" ? change.id : change.parentId;
+      select((current) => current?.id === (id ?? "new") ? taskEditor(id) : current);
     },
   });
+  const submit = (change: Change) => {
+    if (!edit.isPending) edit.mutate({ agentId, epoch: board.epoch, change });
+  };
+  const details = (task?: Task) => editor && (
+    <Details task={task} editable={board.editable} editor={editor} select={select} submit={submit} pending={edit.isPending} />
+  );
+  return (
+    <FlatList
+      accessibilityLabel="Todo Tree tasks"
+      style={{ flex: 1, minHeight: 0 }}
+      contentContainerStyle={{ padding: compact ? 12 : 20 }}
+      keyboardShouldPersistTaps="handled"
+      data={board.tasks}
+      keyExtractor={(task) => String(task.id)}
+      initialNumToRender={12}
+      maxToRenderPerBatch={8}
+      windowSize={5}
+      ListHeaderComponent={
+        <Stack gap={12} style={{ marginBottom: board.tasks.length ? 12 : 0 }}>
+          <Row>
+            <Txt size="sm" weight="600">{`${done} of ${total} done`}</Txt>
+            <View style={{ flex: 1 }}><ProgressBar value={total ? done / total : 0} /></View>
+            {board.editable && editor?.id !== "new" ? <Button small icon="Plus" label="Add task" onPress={() => select(newTask)} /> : null}
+          </Row>
+          {board.editable && editor?.id === "new" ? details() : null}
+        </Stack>
+      }
+      renderItem={({ item, index }) => (
+        <TaskRow task={item} first={index === 0} last={index === board.tasks.length - 1} editable={board.editable} select={select}>
+          {editor?.id === item.id ? details(item) : null}
+        </TaskRow>
+      )}
+    />
+  );
+}
+
+type RowProps = {
+  task: Task;
+  first: boolean;
+  last: boolean;
+  editable: boolean;
+  select: (editor: Editor | null) => void;
+  children: ReactNode;
+};
+
+const TaskRow = memo(function TaskRow({ task, first, last, editable, select, children }: RowProps) {
+  const { theme, compact } = useUi();
+  const c = theme.colors;
+  const status = statuses.find((s) => s.value === task.status)!;
+  const notes = task.comments?.length ?? 0;
+  const expandable = editable || notes > 0;
+  const expanded = expandable && Boolean(children);
+  const meta = [`#${task.id}`, status.label, task.owner && `@${task.owner}`, notes ? `${notes} note${notes === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ");
+  const color = task.status === "completed" ? c.statusSuccess : task.status === "in_progress" ? c.foreground : c.foregroundMuted;
+  return (
+    <Card padded={false} style={{
+      gap: 0,
+      ...(!first && { borderTopLeftRadius: 0, borderTopRightRadius: 0 }),
+      ...(!last && { borderBottomWidth: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }),
+    }}>
+      <Pressable
+        disabled={!expandable}
+        accessibilityRole={expandable ? "button" : "text"}
+        accessibilityLabel={`${task.subject}, ${meta}`}
+        accessibilityState={{ expanded }}
+        onPress={() => select(expanded ? null : taskEditor(task.id))}
+        style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({
+          padding: 12,
+          paddingLeft: 12 + task.depth * (compact ? 14 : 20),
+          backgroundColor: hovered || expanded ? c.surface2 : "transparent",
+        })}
+      >
+        <Row>
+          <Icon name={status.icon} size={16} color={color} />
+          <Stack gap={1} style={{ flex: 1 }}>
+            <Txt size="sm" weight="600" numberOfLines={expandable && !expanded ? 2 : undefined}>{task.subject}</Txt>
+            <Txt size="xs" tone="muted" numberOfLines={expandable && !expanded ? 1 : undefined}>{meta}</Txt>
+          </Stack>
+          {task.progress ? <Txt size="sm" tone="muted">{`${task.progress.done}/${task.progress.total}`}</Txt> : null}
+          {expandable ? <Icon name={expanded ? "ChevronUp" : "ChevronDown"} size={14} color={c.foregroundMuted} /> : null}
+        </Row>
+      </Pressable>
+      {expanded ? children : null}
+    </Card>
+  );
+});
+
+type DetailsProps = {
+  task?: Task;
+  editable: boolean;
+  editor: Editor;
+  select: (editor: Editor | null) => void;
+  submit: (change: Change) => void;
+  pending: boolean;
+};
+
+function Details({ task, editable, editor, select, submit, pending }: DetailsProps) {
+  const { mode, text } = editor;
   const save = () => {
-    if (!text.trim() || edit.isPending) return;
-    const change = mode === "comment" && task
-      ? { action: "comment" as const, id: task.id, text }
-      : { action: "create" as const, parentId: task?.id, subject: text };
-    edit.mutate({ ...target, change });
+    if (!text.trim()) return;
+    if (mode === "comment" && task) submit({ action: "comment", id: task.id, text });
+    else submit({ action: "create", parentId: task?.id, subject: text });
   };
   return (
     <Stack gap={12} style={{ padding: task ? 12 : 0 }}>
-      {board.editable && task && !task.progress ? (
+      {editable && task && !task.progress ? (
         <Chips options={statuses} value={task.status} onChange={(status) => {
-          if (!edit.isPending && status !== task.status) edit.mutate({ ...target, change: { action: "update", id: task.id, status } });
+          if (status !== task.status) submit({ action: "update", id: task.id, status });
         }} />
       ) : null}
       {task?.comments?.map((note) => (
@@ -129,25 +176,25 @@ function Details({ agentId, board, task, close }: Props & { task?: Task; close: 
           <Txt size="sm" selectable>{note.text}</Txt>
         </Stack>
       ))}
-      {board.editable && mode ? (
+      {editable && mode ? (
         <Stack>
           <Field
-            autoFocus
+            autoFocus={!text}
             value={text}
-            onChangeText={setText}
+            onChangeText={(text) => select({ ...editor, text })}
             placeholder={mode === "comment" ? "Write a note" : task ? "Subtask title" : "Task title"}
             multiline={mode === "comment"}
             onSubmit={mode === "create" ? save : undefined}
           />
           <Row justify="flex-end">
-            <Button small variant="ghost" label="Cancel" disabled={edit.isPending} onPress={reset} />
-            <Button small variant="primary" label={mode === "comment" ? "Post note" : task ? "Add subtask" : "Add task"} busy={edit.isPending} disabled={!text.trim()} onPress={save} />
+            <Button small variant="ghost" label="Cancel" disabled={pending} onPress={() => select(taskEditor(task?.id))} />
+            <Button small variant="primary" label={mode === "comment" ? "Post note" : task ? "Add subtask" : "Add task"} busy={pending} disabled={!text.trim()} onPress={save} />
           </Row>
         </Stack>
-      ) : board.editable && task ? (
+      ) : editable && task ? (
         <Row wrap>
-          <Button small icon="MessageSquarePlus" label="Add note" onPress={() => setMode("comment")} />
-          {task.depth + 1 < TODO_LEVELS ? <Button small icon="Plus" label="Add subtask" onPress={() => setMode("create")} /> : null}
+          <Button small icon="MessageSquarePlus" label="Add note" onPress={() => select({ ...editor, mode: "comment" })} />
+          {task.depth + 1 < TODO_LEVELS ? <Button small icon="Plus" label="Add subtask" onPress={() => select({ ...editor, mode: "create" })} /> : null}
         </Row>
       ) : null}
     </Stack>
