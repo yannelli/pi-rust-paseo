@@ -10,6 +10,7 @@ import * as esbuild from "esbuild";
 import { chromium } from "playwright-core";
 import { MAIN, setup, WORKTREE } from "./demo.mjs";
 import { startServer } from "./server.mjs";
+import { checkLongTodoTree } from "./check-todo-tree.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..", "..");
@@ -263,6 +264,7 @@ async function main() {
       try {
         console.log(fresh ? "Screenshots of a new install" : "Screenshots");
         for (const shot of batch) await capture(browser, url, shot);
+        if (batch.some((shot) => shot.name === "mobile-todo-tree")) await checkLongTodoTree(browser, url, demo);
         if (composing) {
           console.log("Compositions");
           await compose(browser, url, path.join(out, "mobile.png"), mobileHtml(), { width: 1280, height: 820 });

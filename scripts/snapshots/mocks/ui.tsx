@@ -2,7 +2,7 @@
 // lucide-react. An unknown Lucide name logs an error, as Paseo would reject it.
 import * as Lucide from "lucide-react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { createElement, useEffect, useRef, type ReactNode } from "react";
+import { createElement, isValidElement, useEffect, useRef, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { FlatList as RNFlatList, Pressable, ScrollView as RNScrollView, Text, TextInput as RNTextInput, View } from "react-native";
 
@@ -65,9 +65,12 @@ export function Modal({ title, open, onOpenChange, children }: { title: string; 
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const t = (window as any).__theme.colors;
+  const compact = (window as any).__compact;
+  const bounded = isValidElement<{ scrollable?: boolean }>(children) && children.props.scrollable === false;
+  const height = bounded ? (compact ? "90%" : "85%") : undefined;
   return (
     <View style={{ position: "fixed" as any, inset: 0, backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center", zIndex: 100 } as any}>
-      <View style={{ width: (window as any).__compact ? "100%" : 560, maxHeight: "90%", backgroundColor: t.surface0, borderRadius: 12, borderWidth: 1, borderColor: t.border, overflow: "hidden" }}>
+      <View style={{ width: compact ? "100%" : 560, height, maxHeight: "90%", backgroundColor: t.surface0, borderRadius: 12, borderWidth: 1, borderColor: t.border, overflow: "hidden" }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", padding: 16, borderBottomWidth: 1, borderColor: t.border }}>
           <Text style={{ color: t.foreground, fontSize: 16, fontWeight: "600" }}>{title}</Text>
           <Pressable onPress={onClose}>
@@ -79,8 +82,10 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
     </View>
   );
 }
-Modal.Content = function Content({ children, contentContainerStyle }: any) {
-  return <RNScrollView contentContainerStyle={[{ padding: 24, gap: 16 }, contentContainerStyle]}>{children}</RNScrollView>;
+Modal.Content = function Content({ children, contentContainerStyle, scrollable = true }: any) {
+  const style = [{ padding: 24, gap: 16 }, contentContainerStyle];
+  if (!scrollable) return <View style={[{ flex: 1, minHeight: 0 }, style]}>{children}</View>;
+  return <RNScrollView contentContainerStyle={style}>{children}</RNScrollView>;
 };
 
 export function useToast() {
