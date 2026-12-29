@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import * as esbuild from "esbuild";
 import { chromium } from "playwright-core";
 import { MAIN, setup, WORKTREE } from "./demo.mjs";
@@ -16,7 +16,7 @@ const repo = path.resolve(here, "..", "..");
 const out = path.join(repo, "assets", "screenshots");
 const local = (name) => path.join(here, "node_modules", name);
 
-function chromePath() {
+export function chromePath() {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
   const cache = path.join(homedir(), ".cache", "ms-playwright");
   if (existsSync(cache)) {
@@ -35,7 +35,7 @@ function chromePath() {
   throw new Error("No Chromium found. Set CHROME_PATH or run `npx playwright install chromium`.");
 }
 
-async function bundle() {
+export async function bundle() {
   const file = path.join(here, ".build", "app.js");
   await esbuild.build({
     entryPoints: [path.join(here, "app.tsx")],
@@ -278,4 +278,4 @@ async function main() {
   }
 }
 
-await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

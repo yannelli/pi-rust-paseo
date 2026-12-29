@@ -109,6 +109,8 @@ npm run snapshots
 
 It writes `assets/screenshots/*.png` and `assets/hero.png`; `SHOTS=todo-tree,mobile-todo-tree npm run snapshots` renders only those. A render fails on a console error, an unknown icon, or a failed request. It needs Chromium: set `CHROME_PATH`, run `npx playwright install chromium`, or have Google Chrome installed.
 
+After `npm run check` and the snapshot setup above, run `node --test scripts/snapshots/todo-tree.test.mjs` to check scrolling, live updates, and draft retention on a long Todo Tree at phone width.
+
 ## Releases
 
 Every push to `main` runs the release workflow. It looks at the commits since the last `vX.Y.Z` tag and, if any is a `fix`, `perf`, `revert`, `feat`, or breaking change, it:

@@ -848,19 +848,21 @@ export function UiModal({
   title,
   open,
   onClose,
+  scrollable,
   contentContainerStyle,
   children,
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
+  scrollable?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
   const ui = useUi();
   return (
     <Modal title={title} open={open} onOpenChange={(next) => !next && onClose()}>
-      <Modal.Content contentContainerStyle={contentContainerStyle}>
+      <Modal.Content scrollable={scrollable} contentContainerStyle={contentContainerStyle}>
         <UiProvider theme={ui.theme} compact={ui.windowCompact ?? ui.compact} navigation={ui.navigation}>
           {children}
         </UiProvider>
