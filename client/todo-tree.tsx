@@ -2,11 +2,11 @@ import type { RpcInput } from "@getpaseo/plugin";
 import { FlatList, Icon } from "@getpaseo/plugin/client/ui";
 import { memo, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
-import { TODO_LEVELS, todoEditRpc, type TodoBoard } from "../shared/status";
+import { TODO_LEVELS, todoEditRpc, type AppAgent, type TodoBoard } from "../shared/status";
 import { useRpcMutation } from "./queries";
 import { Button, Card, Chips, Field, ProgressBar, Row, Stack, Txt, UiModal, useUi } from "./ui";
 
-type Props = { agentId: string; board: TodoBoard & { editable: boolean } };
+type Props = { agentId: string; appAgent?: AppAgent; board: TodoBoard & { editable: boolean } };
 type Task = TodoBoard["tasks"][number];
 type Change = RpcInput<typeof todoEditRpc>["change"];
 type Editor = { id: number | "new"; mode: "comment" | "create" | null; text: string };
@@ -22,7 +22,7 @@ function taskEditor(id?: number): Editor | null {
 }
 
 // The status popover ticks every second, even when the board hasn't changed.
-export const TodoTree = memo(function TodoTree({ agentId, board }: Props) {
+export const TodoTree = memo(function TodoTree({ agentId, appAgent, board }: Props) {
   const { theme } = useUi();
   const [open, setOpen] = useState(false);
   const { done, total } = board.progress;
@@ -40,13 +40,13 @@ export const TodoTree = memo(function TodoTree({ agentId, board }: Props) {
         {current ? <Txt size="xs" tone="muted" numberOfLines={1}>{current.owner ? `${current.subject} · @${current.owner}` : current.subject}</Txt> : null}
       </Card>
       <UiModal title="Todo Tree" open={open} onClose={() => setOpen(false)} scrollable={false} contentContainerStyle={{ padding: 0, gap: 0 }}>
-        <Tree agentId={agentId} board={board} />
+        <Tree agentId={agentId} appAgent={appAgent} board={board} />
       </UiModal>
     </>
   );
 });
 
-function Tree({ agentId, board }: Props) {
+function Tree({ agentId, appAgent, board }: Props) {
   const { compact } = useUi();
   const { done, total } = board.progress;
   // A row can leave the render window while its draft or save is still active.
@@ -61,7 +61,7 @@ function Tree({ agentId, board }: Props) {
     },
   });
   const submit = (change: Change) => {
-    if (!edit.isPending) edit.mutate({ agentId, epoch: board.epoch, change });
+    if (!edit.isPending) edit.mutate({ agentId, agent: appAgent, epoch: board.epoch, change });
   };
   const details = (task?: Task) => editor && (
     <Details task={task} editable={board.editable} editor={editor} select={select} submit={submit} pending={edit.isPending} />

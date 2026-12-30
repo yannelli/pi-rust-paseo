@@ -15,6 +15,7 @@ import {
   isPiProvider,
   type agentStatusRpc,
   type AgentStatusSummary,
+  type AppAgent,
   type BgStatus,
   type BgTask,
   type Goal,
@@ -76,16 +77,23 @@ async function activeAgents(paseo: PaseoApi): Promise<AgentInfo[]> {
     .map(toAgent);
 }
 
-async function findAgent(paseo: PaseoApi, agentId: string): Promise<AgentInfo> {
+function fromApp(agent: AppAgent): AgentInfo {
+  const isPi = isPiProvider(agent.provider);
+  return { ...agent, sessionId: isPi ? agent.sessionId : null, isPi };
+}
+
+/** The daemon's agent, else the one the app sent for a workspace without a project. */
+async function findAgent(paseo: PaseoApi, agentId: string, app?: AppAgent): Promise<AgentInfo> {
   const handle = paseo.agents.ref(agentId);
   await handle.refresh();
   const snapshot = handle.current() as unknown as RawAgent | null;
-  if (!snapshot) throw new Error(`No agent ${agentId}.`);
-  return toAgent(snapshot);
+  if (snapshot) return toAgent(snapshot);
+  if (app?.id === agentId) return fromApp(app);
+  throw new Error(`No agent ${agentId}.`);
 }
 
 export async function editTodo(input: RpcInput<typeof todoEditRpc>, paseo: PaseoApi): Promise<RpcOutput<typeof todoEditRpc>> {
-  const { sessionId } = await findAgent(paseo, input.agentId);
+  const { sessionId } = await findAgent(paseo, input.agentId, input.agent);
   const result = await applyTodoEdit(sessionId, input);
   summaryCache.delete(paseo);
   return result;
@@ -347,11 +355,12 @@ function runsFor(agent: AgentInfo, runs: RunSummary[]): RunSummary[] {
 const SUMMARY_TTL_MS = 1000;
 const summaryCache = new WeakMap<PaseoApi, { at: number; result: Promise<{ agents: AgentStatusSummary[] }> }>();
 
-export function statusSummary(paseo: PaseoApi | null): Promise<{ agents: AgentStatusSummary[] }> {
+export function statusSummary(paseo: PaseoApi | null, app?: AppAgent): Promise<{ agents: AgentStatusSummary[] }> {
   if (!paseo) return Promise.resolve({ agents: [] });
+  if (app) return summarize([fromApp(app)]);
   const cached = summaryCache.get(paseo);
   if (cached && Date.now() - cached.at < SUMMARY_TTL_MS) return cached.result;
-  const entry = { at: Date.now(), result: readSummary(paseo) };
+  const entry = { at: Date.now(), result: activeAgents(paseo).then(summarize) };
   summaryCache.set(paseo, entry);
   entry.result.catch(() => {
     if (summaryCache.get(paseo) === entry) summaryCache.delete(paseo);
@@ -359,8 +368,8 @@ export function statusSummary(paseo: PaseoApi | null): Promise<{ agents: AgentSt
   return entry.result;
 }
 
-async function readSummary(paseo: PaseoApi): Promise<{ agents: AgentStatusSummary[] }> {
-  const [agents, runs] = await Promise.all([activeAgents(paseo), allRuns()]);
+async function summarize(agents: AgentInfo[]): Promise<{ agents: AgentStatusSummary[] }> {
+  const runs = await allRuns();
   const starts = lazyStarts();
   const now = Date.now();
   const out: AgentStatusSummary[] = [];
@@ -410,9 +419,9 @@ export async function readDeferredState(sessionId: string): Promise<LiveSession 
   return parsed.success ? parsed.data : null;
 }
 
-export async function agentStatus({ agentId }: RpcInput<typeof agentStatusRpc>, paseo: PaseoApi | null): Promise<RpcOutput<typeof agentStatusRpc>> {
+export async function agentStatus({ agentId, agent: app }: RpcInput<typeof agentStatusRpc>, paseo: PaseoApi | null): Promise<RpcOutput<typeof agentStatusRpc>> {
   if (!paseo) throw new Error("The plugin has no daemon session yet.");
-  const agent = await findAgent(paseo, agentId);
+  const agent = await findAgent(paseo, agentId, app);
   const [runs, board] = await Promise.all([allRuns(), readTodos(agent.sessionId)]);
   const editable = board !== null && Boolean(await todoBinary());
   const todos = board && (editable || board.progress.total > 0) ? { ...board, editable } : null;

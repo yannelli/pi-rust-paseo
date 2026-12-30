@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { pluginSettings } from "../shared/contracts";
-import { isPiProvider, pillLabel, pillVisible } from "../shared/status";
+import { AppAgentSchema, isPiProvider, pillLabel, pillVisible } from "../shared/status";
 import { applySettings } from "../server/pi";
 import { listRuns } from "../server/runs";
 import { agentStatus, projectSlug, readGoals, readTasks, readTimers, statusSummary, stopTask, taskLog } from "../server/status";
@@ -149,6 +149,18 @@ test("summaries per agent drive the composer pill", async () => {
   assert.equal(full.agent.sessionId, session);
   assert.equal(full.tasks.length, 4);
   assert.equal(full.goals.length, 1);
+});
+
+test("an agent the daemon hides uses what the app sent", async () => {
+  const hidden = { agents: { list: async () => ({ entries: [] }), ref: () => ({ refresh: async () => null, current: () => null }) } } as never;
+  const agent = { id: "projectless", workspaceId: "wks-4", provider: "pi", cwd: project, sessionId: session };
+  await assert.rejects(agentStatus({ agentId: "projectless" }, hidden), /No agent projectless/);
+  await assert.rejects(agentStatus({ agentId: "other", agent }, hidden), /No agent other/);
+  const full = await agentStatus({ agentId: "projectless", agent }, hidden);
+  assert.deepEqual([full.agent.sessionId, full.tasks.length, full.timers.length], [session, 4, 2]);
+  const { agents } = await statusSummary(hidden, agent);
+  assert.deepEqual(agents.map((a) => [a.agentId, a.tasks.total, a.timers]), [["projectless", 4, 2]]);
+  assert.equal(AppAgentSchema.safeParse({ ...agent, sessionId: "../x" }).success, false);
 });
 
 test("stopping a task signals its process group and records it", async () => {

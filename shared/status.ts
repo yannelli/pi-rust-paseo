@@ -10,6 +10,19 @@ export function isPiProvider(provider: string | null | undefined): boolean {
   return base === "pi" || base === "pi-rust";
 }
 
+/**
+ * An agent as the app sees it. Paseo hides agents of workspaces without a project from a plugin's
+ * server, so the app sends these fields for them.
+ */
+export const AppAgentSchema = z.object({
+  id: z.string().min(1),
+  workspaceId: z.string().min(1),
+  provider: z.string(),
+  cwd: z.string(),
+  sessionId: z.string().regex(/^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/).nullable(),
+});
+export type AppAgent = z.infer<typeof AppAgentSchema>;
+
 export const BG_STATUSES = ["running", "completed", "failed", "killed", "timed_out", "lost"] as const;
 export type BgStatus = (typeof BG_STATUSES)[number];
 
@@ -79,6 +92,7 @@ export const todoEditRpc = defineRpc({
   name: "status.todo.edit",
   input: z.strictObject({
     agentId: z.string().min(1),
+    agent: AppAgentSchema.optional(),
     epoch: z.string().min(1),
     change: z.discriminatedUnion("action", [
       z.strictObject({ action: z.literal("create"), subject: z.string().trim().min(1), parentId: TodoId.optional() }),
@@ -107,13 +121,14 @@ export type AgentStatusSummary = z.infer<typeof AgentStatusSummarySchema>;
 
 export const statusSummaryRpc = defineRpc({
   name: "status.summary",
-  input: z.object({}),
+  /** With `agent`, only that agent. */
+  input: z.object({ agent: AppAgentSchema.optional() }),
   output: z.object({ agents: z.array(AgentStatusSummarySchema) }),
 });
 
 export const agentStatusRpc = defineRpc({
   name: "status.agent",
-  input: z.object({ agentId: z.string().min(1) }),
+  input: z.object({ agentId: z.string().min(1), agent: AppAgentSchema.optional() }),
   output: z.object({
     agent: z.object({ id: z.string(), provider: z.string(), cwd: z.string(), sessionId: z.string().nullable(), isPi: z.boolean() }),
     todos: TodoBoardSchema.extend({ editable: z.boolean() }).nullable(),

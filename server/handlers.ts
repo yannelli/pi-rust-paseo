@@ -176,7 +176,7 @@ export function registerHandlers(server: PluginServerContext, remember: (paseo: 
   handle(sessionsPruneRpc, pruneSessions);
   handle(statsRpc, stats);
   handle(dirInfoRpc, dirInfo);
-  handle(statusSummaryRpc, (_input, paseo) => statusSummary(paseo));
+  handle(statusSummaryRpc, (input, paseo) => statusSummary(paseo, input.agent));
   handle(agentStatusRpc, (input, paseo) => agentStatus(input, paseo));
   handle(todoEditRpc, editTodo);
   handle(subagentOutputRpc, subagentOutput);

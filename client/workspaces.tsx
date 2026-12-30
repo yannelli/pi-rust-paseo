@@ -6,110 +6,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { dirInfoRpc } from "../shared/contracts";
+import { buildIndex, workspaceTitle, type ProjectInfo, type RawWorkspace, type WorkspaceInfo, type WorkspaceKind, type WorkspaceLookup } from "../shared/workspaces";
 import { useRpcQuery } from "./queries";
 import { Badge, Button, Field, Notice, Row, Stack, Txt, UiModal, shortPath, tint, useUi } from "./ui";
 
-export type WorkspaceKind = "worktree" | "checkout" | "directory";
+export type { ProjectInfo, WorkspaceInfo };
 
-export interface WorkspaceInfo {
-  id: string;
-  projectId: string;
-  projectName: string;
-  projectRoot: string;
-  directory: string;
-  /** The workspace title, else its branch, else its name. */
-  label: string;
-  branch: string | null;
-  kind: WorkspaceKind;
-  /** The project's own checkout, not a worktree of it. */
-  isMain: boolean;
-  dirty: boolean;
-  pr: { number: number | null; title: string; url: string; state: string } | null;
-}
-
-export interface ProjectInfo {
-  id: string;
-  name: string;
-  root: string;
-  workspaces: WorkspaceInfo[];
-}
-
-export interface WorkspaceIndex {
-  projects: ProjectInfo[];
-  workspaces: WorkspaceInfo[];
+export interface WorkspaceIndex extends WorkspaceLookup {
   loading: boolean;
-  /** The workspace whose directory holds `dir`, preferring the deepest match. */
-  find(dir: string | null | undefined): { workspace: WorkspaceInfo | null; project: ProjectInfo | null };
-}
-
-interface RawWorkspace {
-  id: string;
-  projectId: string;
-  projectDisplayName: string;
-  projectCustomName?: string | null;
-  projectRootPath: string;
-  workspaceDirectory?: string;
-  workspaceKind?: string;
-  name: string;
-  title?: string | null;
-  internal?: boolean;
-  archivingAt?: string | null;
-  gitRuntime?: { currentBranch?: string | null; isPaseoOwnedWorktree?: boolean; isDirty?: boolean | null } | null;
-  githubRuntime?: { pullRequest?: { number?: number; title: string; url: string; state: string } | null } | null;
-}
-
-function trimSlash(dir: string): string {
-  return dir.length > 1 ? dir.replace(/[\\/]+$/, "") : dir;
-}
-
-function within(dir: string, parent: string): boolean {
-  return dir === parent || dir.startsWith(`${parent}/`) || dir.startsWith(`${parent}\\`);
-}
-
-export function toWorkspace(raw: RawWorkspace): WorkspaceInfo {
-  const directory = trimSlash(raw.workspaceDirectory ?? raw.projectRootPath);
-  const root = trimSlash(raw.projectRootPath);
-  const kind: WorkspaceKind = raw.workspaceKind === "worktree" ? "worktree" : raw.workspaceKind === "directory" ? "directory" : "checkout";
-  const branch = raw.gitRuntime?.currentBranch ?? null;
-  const pr = raw.githubRuntime?.pullRequest;
-  return {
-    id: raw.id,
-    projectId: raw.projectId,
-    projectName: raw.projectCustomName || raw.projectDisplayName,
-    projectRoot: root,
-    directory,
-    label: raw.title || branch || raw.name,
-    branch,
-    kind,
-    isMain: kind !== "worktree" && directory === root,
-    dirty: Boolean(raw.gitRuntime?.isDirty),
-    pr: pr ? { number: pr.number ?? null, title: pr.title, url: pr.url, state: pr.state } : null,
-  };
-}
-
-export function buildIndex(raw: RawWorkspace[]): Omit<WorkspaceIndex, "loading"> {
-  const workspaces = raw.filter((entry) => !entry.internal && !entry.archivingAt).map(toWorkspace);
-  const byProject = new Map<string, ProjectInfo>();
-  for (const workspace of workspaces) {
-    const project = byProject.get(workspace.projectId) ?? { id: workspace.projectId, name: workspace.projectName, root: workspace.projectRoot, workspaces: [] };
-    project.workspaces.push(workspace);
-    byProject.set(workspace.projectId, project);
-  }
-  const projects = [...byProject.values()].sort((a, b) => a.name.localeCompare(b.name));
-  for (const project of projects) {
-    project.workspaces.sort((a, b) => Number(b.isMain) - Number(a.isMain) || a.label.localeCompare(b.label));
-  }
-  const find = (dir: string | null | undefined) => {
-    if (!dir) return { workspace: null, project: null };
-    const target = trimSlash(dir);
-    let best: WorkspaceInfo | null = null;
-    for (const workspace of workspaces) {
-      if (within(target, workspace.directory) && (!best || workspace.directory.length > best.directory.length)) best = workspace;
-    }
-    const project = best ? (byProject.get(best.projectId) ?? null) : (projects.find((p) => within(target, p.root)) ?? null);
-    return { workspace: best, project };
-  };
-  return { projects, workspaces, find };
 }
 
 export function useWorkspaceIndex(): WorkspaceIndex {
@@ -137,7 +41,7 @@ export function WorkspaceChip({ dir, open = true, size = "sm" }: { dir: string; 
   const { theme, navigation } = useUi();
   const index = useWorkspaceIndex();
   const { workspace, project } = index.find(dir);
-  const label = workspace ? `${workspace.projectName} · ${workspace.label}` : project ? `${project.name} · ${shortPath(dir)}` : shortPath(dir);
+  const label = workspace ? workspaceTitle(workspace) : project ? `${project.name} · ${shortPath(dir)}` : shortPath(dir);
   const kind = workspace?.kind ?? null;
   const canOpen = open && workspace && navigation;
   return (
@@ -228,12 +132,15 @@ export function WorkspacePicker({
   const [query, setQuery] = useState("");
   const [typed, setTyped] = useState("");
   const words = query.trim().toLowerCase();
-  const projects = index.projects
-    .map((project) => ({
-      ...project,
-      workspaces: project.workspaces.filter((w) => !words || `${project.name} ${w.label} ${w.branch ?? ""} ${w.directory}`.toLowerCase().includes(words)),
+  const groups = [
+    ...index.projects.map(({ id, name, root, workspaces }) => ({ id, name, root, workspaces })),
+    { id: "projectless", name: "Without a project", root: "", workspaces: index.projectless },
+  ]
+    .map((group) => ({
+      ...group,
+      workspaces: group.workspaces.filter((w) => !words || `${group.name} ${w.label} ${w.branch ?? ""} ${w.directory}`.toLowerCase().includes(words)),
     }))
-    .filter((project) => project.workspaces.length > 0);
+    .filter((group) => group.workspaces.length > 0);
   const known = index.find(value).workspace?.directory === value;
   return (
     <Stack gap={10}>
@@ -246,17 +153,19 @@ export function WorkspacePicker({
               Loading workspaces…
             </Txt>
           ) : null}
-          {projects.map((project) => (
-            <Stack key={project.id} gap={2} style={{ marginTop: 6 }}>
+          {groups.map((group) => (
+            <Stack key={group.id} gap={2} style={{ marginTop: 6 }}>
               <Row gap={8} style={{ paddingHorizontal: 10, paddingVertical: 4 }}>
                 <Txt size="xs" weight="600" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {project.name.toUpperCase()}
+                  {group.name.toUpperCase()}
                 </Txt>
-                <Txt size="xs" tone="muted" mono numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {shortPath(project.root)}
-                </Txt>
+                {group.root ? (
+                  <Txt size="xs" tone="muted" mono numberOfLines={1} style={{ flexShrink: 1 }}>
+                    {shortPath(group.root)}
+                  </Txt>
+                ) : null}
               </Row>
-              {project.workspaces.map((workspace) => (
+              {group.workspaces.map((workspace) => (
                 <PickerRow
                   key={workspace.id}
                   icon={kindIcon(workspace.kind)}
@@ -275,7 +184,7 @@ export function WorkspacePicker({
               ))}
             </Stack>
           ))}
-          {!index.loading && projects.length === 0 ? (
+          {!index.loading && groups.length === 0 ? (
             <Txt size="sm" tone="muted" style={{ padding: 10 }}>
               No workspace matches.
             </Txt>

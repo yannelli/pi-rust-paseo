@@ -18,6 +18,8 @@ import {
   type Timer,
 } from "../shared/status";
 import { formatDuration } from "../shared/workflow";
+import { workspaceTitle } from "../shared/workspaces";
+import { useAppAgent } from "./app-agent";
 import { piRustIcon } from "./brand";
 import { QuickAction, SessionControls } from "./composer";
 import { openManager, openPluginSettings, openRun } from "./host";
@@ -48,7 +50,8 @@ import {
 
 export function StatusPill({ agentId, openPopover }: PluginComposerPillItemProps) {
   const provider = useAgent(agentId, (agent) => agent.provider);
-  const summaries = useRpcQuery(statusSummaryRpc, {}, { refetchInterval: 3000 });
+  const appAgent = useAppAgent(agentId);
+  const summaries = useRpcQuery(statusSummaryRpc, { agent: appAgent.agent }, { enabled: !appAgent.loading, refetchInterval: 3000 });
   const summary = summaries.data?.agents.find((entry) => entry.agentId === agentId);
   if (summary ? !pillVisible(summary) : !isPiProvider(provider)) return null;
 
@@ -99,11 +102,11 @@ function List({ children }: { children: ReactNode }) {
 function AgentStatus({ agentId, workspaceId, close }: PluginComposerPillPopoverProps) {
   const { compact, theme } = useUi();
   const toast = useToast();
-  const workspace = useWorkspace(workspaceId, ({ projectDisplayName, branch, name }) => {
-    const detail = branch || name;
-    return detail && detail !== projectDisplayName ? `${projectDisplayName} · ${detail}` : projectDisplayName;
-  });
-  const status = useRpcQuery(agentStatusRpc, { agentId }, { refetchInterval: 1500 });
+  const workspace = useWorkspace(workspaceId, ({ projectDisplayName, branch, name, title }) =>
+    workspaceTitle({ projectName: projectDisplayName, label: (projectDisplayName ? branch : title) || name || projectDisplayName || "" }),
+  );
+  const appAgent = useAppAgent(agentId);
+  const status = useRpcQuery(agentStatusRpc, { agentId, agent: appAgent.agent }, { enabled: !appAgent.loading, refetchInterval: 1500 });
   const data = status.data;
   const sessionId = data?.agent.sessionId;
   const approvals = (data?.runs ?? []).filter((run) => isActive(run.status) && !run.stale && run.approval);
@@ -136,7 +139,7 @@ function AgentStatus({ agentId, workspaceId, close }: PluginComposerPillPopoverP
             </Pressable>
           ) : null}
         </Row>
-        {status.isLoading ? <Spinner /> : null}
+        {status.isPending && !status.error ? <Spinner /> : null}
         {status.error ? <ErrorBox error={status.error} /> : null}
         {approvals.map((run) => <Approval key={run.id} run={run} />)}
         {data?.agent.isPi ? <SessionControls agentId={agentId} cwd={data.agent.cwd} close={close} /> : null}
@@ -145,7 +148,7 @@ function AgentStatus({ agentId, workspaceId, close }: PluginComposerPillPopoverP
           <QuickAction icon="Activity" label="Runs" onPress={() => open("runs")} />
           <QuickAction icon="Settings" label="Settings" onPress={() => { close(); openPluginSettings(); }} />
         </Row>
-        {data?.todos ? <TodoTree key={data.todos.epoch} agentId={agentId} board={data.todos} /> : null}
+        {data?.todos ? <TodoTree key={data.todos.epoch} agentId={agentId} appAgent={appAgent.agent} board={data.todos} /> : null}
         {data && data.subagents.length > 0 && sessionId ? <Subagents runs={data.subagents} sessionId={sessionId} now={now} /> : null}
         {data && data.tasks.length > 0 && sessionId ? <Tasks tasks={data.tasks} sessionId={sessionId} now={now} /> : null}
         {data && data.runs.length > 0 ? <Runs runs={data.runs} now={now} close={close} /> : null}
