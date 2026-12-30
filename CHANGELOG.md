@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org); the release workflow writes new entries from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [0.9.2] - 2026-12-30
+
+### Fixes and performance
+
+- fix(status): Read agents without a project (2e5f01b)
+- fix(workspaces): Show workspaces without a project (698546f)
+
+Changes since v0.9.1.
+
 ## [0.9.1] - 2026-12-29
 
 ### Fixes and performance
