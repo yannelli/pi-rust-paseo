@@ -63,8 +63,8 @@ export function ManagerScreen({ theme, layout, params, navigation }: PluginScree
 function WorkspaceSwitcher({ cwd, onPress }: { cwd: string; onPress: () => void }) {
   const { theme, compact } = useUi();
   const { workspace, project } = useWorkspaceIndex().find(cwd);
-  const title = !cwd ? "No project" : workspace ? workspace.projectName : (project?.name ?? shortPath(cwd));
-  const detail = !cwd ? "Global settings and workflows" : workspace ? workspace.label : cwd;
+  const title = !cwd ? "No project" : workspace ? (workspace.projectName ?? workspace.label) : (project?.name ?? shortPath(cwd));
+  const detail = !cwd ? "Global settings and workflows" : workspace?.projectName ? workspace.label : cwd;
   return (
     <Pressable
       accessibilityRole="button"
@@ -92,7 +92,7 @@ function WorkspaceSwitcher({ cwd, onPress }: { cwd: string; onPress: () => void 
           </Txt>
           {workspace?.kind === "worktree" ? <Badge label="worktree" /> : workspace?.isMain ? <Badge label="main" /> : null}
         </Row>
-        <Txt size="xs" tone="muted" numberOfLines={1} mono={!workspace && Boolean(cwd)}>
+        <Txt size="xs" tone="muted" numberOfLines={1} mono={!workspace?.projectName && Boolean(cwd)}>
           {detail}
         </Txt>
       </Stack>
